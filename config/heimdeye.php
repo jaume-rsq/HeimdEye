@@ -3,6 +3,12 @@
 return [
 
     /*
+    | Quina instància és: production o staging. A staging les icones són vermelles, per no
+    | confondre-la amb producció.
+    */
+    'environment' => env('HEIMDEYE_ENVIRONMENT', 'production'),
+
+    /*
     | Primer usuari administrador que crea el seeder. En producció entra amb
     | Cloudflare Access, que l'identifica pel correu.
     */
