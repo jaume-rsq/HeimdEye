@@ -80,6 +80,27 @@ class CheckRunner
     }
 
     /**
+     * Afegeix un check d'un alumne a un lot que ja existeix (els checks de verificació d'una
+     * acció): a la cua del servidor o, si és d'agent, com a feina pendent per a la instància.
+     * Un check d'agent no es pot executar des d'un treball de la cua (desaria un error).
+     */
+    public function dispatchInto(RunBatch $batch, Check $check, Student $student, ?User $user = null): void
+    {
+        $version = $check->currentVersion;
+        if ($version === null) {
+            return;
+        }
+
+        if ($check->executor === ExecutorType::Agent) {
+            app(AgentDispatcher::class)->enqueueCheck($check, $version, collect([$student]), $user, $batch);
+
+            return;
+        }
+
+        dispatch(new RunCheck($batch, $check, $student, $version));
+    }
+
+    /**
      * Comprova que la versió es pot executar: executor implementat, paràmetres amb valor per
      * defecte, grups d'equips i secrets (CodeValidator).
      *

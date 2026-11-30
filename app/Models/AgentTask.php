@@ -22,8 +22,8 @@ class AgentTask extends Model
     protected function casts(): array
     {
         return [
-            'payload_agent' => 'array',
-            'mascara_agent' => 'array',
+            'payload_agent' => 'encrypted:array',
+            'mascara_agent' => 'encrypted:array',
             'caduca_a' => 'datetime',
             'recollit_a' => 'datetime',
         ];

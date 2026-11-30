@@ -34,13 +34,13 @@ class AgentDispatcher
      * @param  Collection<int, Student>  $students
      * @param  array<string, string>  $params  valors dels paràmetres (ja validats amb Params::values)
      */
-    public function enqueue(Action $action, ActionVersion $version, Collection $students, array $params, ?User $user, RunBatch $batch): void
+    public function enqueue(Action $action, ActionVersion $version, Collection $students, array $params, ?User $user, RunBatch $batch, ?RunBatch $verification = null): void
     {
         $rols = CodeHeaders::parse($version->codi)->hosts;
         $expiry = $action->agentExpirySeconds();
 
         foreach ($students as $student) {
-            $this->enqueueForStudent($action, $version, $student, $rols, $params, $user, $batch, $expiry);
+            $this->enqueueForStudent($action, $version, $student, $rols, $params, $user, $batch, $expiry, $verification);
         }
     }
 
@@ -48,7 +48,7 @@ class AgentDispatcher
      * @param  list<string>  $rols
      * @param  array<string, string>  $params
      */
-    private function enqueueForStudent(Action $action, ActionVersion $version, Student $student, array $rols, array $params, ?User $user, RunBatch $batch, int $expiry): void
+    private function enqueueForStudent(Action $action, ActionVersion $version, Student $student, array $rols, array $params, ?User $user, RunBatch $batch, int $expiry, ?RunBatch $verification = null): void
     {
         $base = [
             'execucio_id' => $batch->id,
@@ -58,6 +58,7 @@ class AgentDispatcher
             'llancat_per' => $user?->id,
             'es_simulacio' => false,
             'data_inici' => now(),
+            'execucio_verificacio_id' => $verification?->id,
         ];
 
         $builder = new ContextBuilder($this->resolver);

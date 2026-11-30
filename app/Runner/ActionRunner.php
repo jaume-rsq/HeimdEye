@@ -92,15 +92,16 @@ class ActionRunner
         $version = $action->currentVersion ?? throw new InvalidArgumentException("L'acció no té codi");
         $params = Params::values($version->parametres, $params);
 
+        $verification = $checkMode ? null : $this->verificationBatch($action, $version, $students->count(), $user);
+
         // L'executor agent no connecta amb els equips: deixa la feina pendent perquè l'agent de
-        // cada instància la reculli (long poll) i l'executi.
+        // cada instància la reculli (long poll) i l'executi. Els checks de verificació es llancen
+        // quan arriba el resultat (AgentController).
         if ($action->executor === Executor::Agent) {
-            app(AgentDispatcher::class)->enqueue($action, $version, $students, $params, $user, $batch);
+            app(AgentDispatcher::class)->enqueue($action, $version, $students, $params, $user, $batch, $verification);
 
             return;
         }
-
-        $verification = $checkMode ? null : $this->verificationBatch($action, $version, $students->count(), $user);
 
         foreach ($students as $student) {
             $job = new RunAction($batch, $action, $version, $student, $hostTypes, $params, $checkMode, $user, $verification);

@@ -22,8 +22,8 @@ class AgentEditorTest extends Model
     protected function casts(): array
     {
         return [
-            'payload_agent' => 'array',
-            'mascara_agent' => 'array',
+            'payload_agent' => 'encrypted:array',
+            'mascara_agent' => 'encrypted:array',
             'resultat' => 'array',
             'extra' => 'array',
             'caduca_a' => 'datetime',
