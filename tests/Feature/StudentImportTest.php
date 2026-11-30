@@ -36,8 +36,8 @@ class StudentImportTest extends TestCase
     /** La llista actual del mòdul, amb canvis opcionals, en format CSV. */
     private function csv(?callable $edit = null, string $separator = ','): string
     {
-        $rows = $this->module->students()->orderBy('num_taula')->get()->map(fn (Student $s) => [
-            'xarxa' => $s->variables['xarxa_aula'], 'taula' => (string) $s->num_taula,
+        $rows = $this->module->students()->orderBy('ordre')->get()->map(fn (Student $s) => [
+            'xarxa' => $s->variables['xarxa_aula'], 'taula' => (string) $s->ordre,
             'alumne' => $s->nom_complet, 'email' => $s->user->email, 'alum' => $s->variables['nom_alum'],
         ])->all();
         if ($edit) {
@@ -46,7 +46,7 @@ class StudentImportTest extends TestCase
 
         $line = fn (array $cells) => implode($separator, array_map(fn ($c) => str_contains($c, $separator) ? '"'.$c.'"' : $c, $cells));
 
-        return implode("\n", [$line(StudentImporter::COLUMNS), ...array_map(fn ($r) => $line(array_values($r)), $rows)]);
+        return implode("\n", [$line(['xarxa', 'taula', 'alumne', 'email', 'alum']), ...array_map(fn ($r) => $line(array_values($r)), $rows)]);
     }
 
     public function test_parse_accepts_tabs_and_reports_bad_input(): void
@@ -86,16 +86,16 @@ class StudentImportTest extends TestCase
         $plan = $this->importer->plan($this->module, $this->importer->parse($text));
 
         $this->assertSame('nou.alumne', $plan['nous'][0]['usuari']);
-        $this->assertSame(36, $plan['nous'][0]['x']);
+        $this->assertSame('36', $plan['nous'][0]['variables']['x']);
         $this->assertCount(1, $plan['canvis']);
-        $this->assertSame(['num_taula', 'x'], array_keys($plan['canvis'][0]['diferencies']));
+        $this->assertSame(['ordre', 'x'], array_keys($plan['canvis'][0]['diferencies']));
         $this->assertCount(1, $plan['absents']);
     }
 
     public function test_apply_creates_updates_and_deactivates_but_never_deletes(): void
     {
         $count = Student::count();
-        $last = $this->module->students()->orderByDesc('num_taula')->first();
+        $last = $this->module->students()->orderByDesc('ordre')->first();
         $text = $this->csv(function (array $rows) {
             array_pop($rows);
             $rows[] = ['xarxa' => '10.9.0.0/24', 'taula' => '16', 'alumne' => 'Nou Alumne', 'email' => 'nou.alumne@example.com', 'alum' => 'n16'];
@@ -137,7 +137,7 @@ class StudentImportTest extends TestCase
 
     public function test_own_variables_are_kept(): void
     {
-        $student = $this->module->students()->orderBy('num_taula')->first();
+        $student = $this->module->students()->orderBy('ordre')->first();
         $student->update(['variables' => [...$student->variables, 'ip_extra' => '192.0.2.1']]);
 
         $this->importer->apply($this->module, $this->importer->parse($this->csv()));
@@ -179,7 +179,7 @@ class StudentImportTest extends TestCase
     public function test_table_zero_is_valid_but_a_table_without_number_is_not(): void
     {
         $row = ['xarxa' => '10.0.0.0/24', 'taula' => '0', 'alumne' => 'Prova Zero', 'email' => 'zero@example.com', 'alum' => 'u00'];
-        $this->assertSame(0, $this->importer->attributes($row)['num_taula']);
+        $this->assertSame(0, $this->importer->attributes($row)['ordre']);
 
         $this->expectException(InvalidArgumentException::class);
         $this->importer->attributes([...$row, 'taula' => 'taula']);

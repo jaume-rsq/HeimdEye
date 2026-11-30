@@ -32,7 +32,7 @@ class OwnVariablesTest extends TestCase
         parent::setUp();
 
         $this->module = Module::where('codi', '9991')->firstOrFail();
-        $this->student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $this->student = $this->module->students()->orderBy('ordre')->firstOrFail();
     }
 
     public function test_student_variables_are_rows_that_follow_the_array(): void

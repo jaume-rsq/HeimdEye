@@ -6,6 +6,7 @@ use App\Enums\CheckOverview;
 use App\Enums\CheckStatus;
 use App\Filament\Pages\StudentTracking;
 use App\Models\Check;
+use App\Models\Student;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,7 +40,7 @@ final class CheckSummary
             ->join('tasques', 'tasques.id', '=', 'checks.tasca_id')
             ->join('blocs', 'blocs.id', '=', 'tasques.bloc_id')
             ->leftJoin('modul_alumne', 'modul_alumne.modul_id', '=', 'blocs.modul_id')
-            ->leftJoin('alumnes', fn ($join) => $join->on('alumnes.id', '=', 'modul_alumne.alumne_id')->where('alumnes.es_actiu', true))
+            ->leftJoin('alumnes', fn ($join) => $join->on('alumnes.id', '=', 'modul_alumne.alumne_id')->where('alumnes.es_actiu', true)->where(fn ($q) => Student::evaluatedConstraint($q)))
             ->groupBy('checks.id')
             ->selectRaw('checks.id, count(alumnes.id) as n')
             ->pluck('n', 'checks.id');
@@ -55,7 +56,7 @@ final class CheckSummary
             ->join('tasques', 'tasques.id', '=', 'checks.tasca_id')
             ->join('blocs', 'blocs.id', '=', 'tasques.bloc_id')
             ->join('alumnes', fn ($join) => $join->on('alumnes.id', '=', 'r.alumne_id')->where('alumnes.es_actiu', true))
-            ->join('modul_alumne', fn ($join) => $join->on('modul_alumne.alumne_id', '=', 'r.alumne_id')->on('modul_alumne.modul_id', '=', 'blocs.modul_id'))
+            ->join('modul_alumne', fn ($join) => $join->on('modul_alumne.alumne_id', '=', 'r.alumne_id')->on('modul_alumne.modul_id', '=', 'blocs.modul_id')->where(fn ($q) => Student::evaluatedConstraint($q)))
             ->whereIn('r.id', $latest);
 
         $counts = $runs()
@@ -83,7 +84,7 @@ final class CheckSummary
             ->join('tasques', 'tasques.id', '=', 'checks.tasca_id')
             ->join('blocs', 'blocs.id', '=', 'tasques.bloc_id')
             ->join('alumnes', fn ($join) => $join->on('alumnes.id', '=', 'ca.alumne_id')->where('alumnes.es_actiu', true))
-            ->join('modul_alumne', fn ($join) => $join->on('modul_alumne.alumne_id', '=', 'ca.alumne_id')->on('modul_alumne.modul_id', '=', 'blocs.modul_id'))
+            ->join('modul_alumne', fn ($join) => $join->on('modul_alumne.alumne_id', '=', 'ca.alumne_id')->on('modul_alumne.modul_id', '=', 'blocs.modul_id')->where(fn ($q) => Student::evaluatedConstraint($q)))
             ->leftJoinSub(DB::table('execucions_check')
                 ->where('estat', '!=', CheckStatus::Skipped->value)
                 ->groupBy('check_id', 'alumne_id')

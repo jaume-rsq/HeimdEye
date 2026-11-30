@@ -116,15 +116,28 @@ class User extends Authenticatable implements FilamentUser, HasName
             ->orWhereIn('moduls.id', $this->readModules()->select('moduls.id')));
     }
 
+    /** El fa professor dels mòduls (crea la fitxa del curs si no en té). */
+    public function teach(Module|int|iterable ...$modules): void
+    {
+        foreach ($modules as $item) {
+            foreach (is_iterable($item) ? $item : [$item] as $module) {
+                ($module instanceof Module ? $module : Module::findOrFail($module))->addTeacher($this);
+            }
+        }
+    }
+
     public function isAdmin(): bool
     {
         return (bool) $this->es_admin;
     }
 
-    /** Admin global, o professor / admin del curs en alguna fitxa activa. */
+    /**
+     * Admin global, o professor / admin del curs en alguna fitxa activa. Mentre no es faci la neteja,
+     * els usuaris amb el rol antic de professor també entren al panell (però sense mòduls si no tenen fitxa).
+     */
     public function isTeacher(): bool
     {
-        return $this->isAdmin() || $this->members()->where('es_actiu', true)
+        return $this->isAdmin() || $this->rol === Role::Teacher || $this->members()->where('es_actiu', true)
             ->whereIn('rol', [MemberRole::Teacher->value, MemberRole::CourseAdmin->value])->exists();
     }
 
@@ -162,6 +175,16 @@ class User extends Authenticatable implements FilamentUser, HasName
     public function homePath(): string
     {
         return $this->isTeacher() ? '/admin' : '/alumne';
+    }
+
+    protected static function booted(): void
+    {
+        // Compatibilitat: qui es crea amb el rol antic d'admin és admin global.
+        static::creating(function (User $user) {
+            if ($user->rol === Role::Admin) {
+                $user->es_admin = true;
+            }
+        });
     }
 
     public function getFilamentName(): string

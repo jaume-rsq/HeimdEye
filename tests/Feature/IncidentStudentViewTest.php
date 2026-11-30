@@ -51,7 +51,7 @@ class IncidentStudentViewTest extends TestCase
     {
         parent::setUp();
         $this->module = Module::where('codi', '9991')->sole();
-        $this->student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $this->student = $this->module->students()->orderBy('ordre')->firstOrFail();
 
         $block = $this->module->blocks()->create(['numero' => 90, 'titol' => 'Bloc d\'avaries', 'posicio' => 90]);
         $task = $block->tasks()->create(['titol' => self::TASK, 'posicio' => 1]);

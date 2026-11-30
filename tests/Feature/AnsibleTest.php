@@ -57,7 +57,7 @@ class AnsibleTest extends TestCase
     /** @return Collection<int, Student> */
     private function students(): Collection
     {
-        return Student::whereIn('usuari', ['alumne01', 'alumne02'])->orderBy('num_taula')->get();
+        return Student::whereIn('usuari', ['alumne01', 'alumne02'])->orderBy('ordre')->get();
     }
 
     /**

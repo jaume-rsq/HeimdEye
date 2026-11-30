@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Enums\ModuleKind;
 use App\Enums\MemberRole;
 use App\Enums\ModuleAccess;
+use App\Enums\ModuleKind;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

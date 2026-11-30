@@ -2,18 +2,43 @@
 titol: Inventari i variables
 ordre: 50
 per: [professors]
-actualitzat: 2026-11-28
+actualitzat: 2026-11-30
 ---
 
 # Inventari i variables
 
 Menú **Inventari**, amb un selector de mòdul i pestanyes:
 
-- **Alumnes**: cada alumne amb els seus equips i variables. El botó ▶ prova la connexió. Un clic a
+- **Alumnes**: cada persona avaluada del mòdul amb els seus equips i variables. El botó ▶ prova la connexió. Un clic a
   un alumne mostra què rep i d'on surt cada valor. Es mostra el valor de cada tipus d'equip en una taula **AlumnesxTipusEquip**.
 - **Equips**: els tipus d'equip (pve, router, dns...) amb el nom, l'adreça i les credencials als tres nivells possibles: Global, Curs o Mòdul.
 - **Variables**: Es mostren les variables i els tres nivells possibles.Es destaca en negreta, el valor que tindria preferencia.
 - **Secrets**: contrasenyes i claus. El valor no es torna a mostrar mai. Es mostren també pels tres nivells i s'indica si es fa servir.
+
+## Persones
+
+Menú **Inventari → Persones**. Professors i alumnes es gestionen igual: cada persona és un usuari
+(el correu amb què entra) i té **una fitxa per curs**. La fitxa porta:
+
+- **Rol** en aquell curs: *alumne*, *professor* o *admin del curs* (ho pot tot dins del curs,
+  menys crear cursos). L'**admin global** és una marca de l'usuari (Administració → Usuaris).
+- **Mòduls propis**: l'alumne hi està matriculat; el professor l'imparteix i el pot editar.
+- **Mòduls aliens**: només de lectura, per veure què fa un altre professor.
+- **Ordre**: un número que ordena les llistes («03 · Nom»). A les plantilles és `{{ ordre }}`, i
+  `{{ num_taula }}` continua funcionant com a nom antic.
+- **Variables pròpies**: parelles clau-valor de la persona, per exemple `x`. Es poden afegir les
+  que calguin.
+
+Un professor també pot tenir **entorn de proves** (variables pròpies o agent). Si en té, els checks
+dels seus mòduls s'hi executen i surt al Seguiment, però **mai al leaderboard**.
+
+**Copiar professors** (a dalt de la llista) crea les fitxes dels professors d'un curs al curs
+nou, amb el mateix rol i els mòduls que tenen el mateix codi.
+
+**Importar llista** accepta, com a mínim, les columnes `alumne` (el nom) i `email`. Opcionals:
+`taula` (o `ordre`), `rol` i `usuari`. Cada columna més es desa com a variable de la persona. La
+llista de l'aula de sempre (`xarxa, taula, alumne, email, alum`) funciona igual, i la X hi surt com
+a variable (20 + taula).
 
 ## Nivells
 
@@ -37,7 +62,7 @@ defineixen enlloc més: crear un tipus d'equip és crear un grup.
 
 ## Plantilles
 
-Un valor pot fer servir altres variables: `{{num_taula}}`, `{{ xarxa_aula | host(3) }}` (tercera
+Un valor pot fer servir altres variables: `{{ ordre }}` (o `{{num_taula}}`), `{{ xarxa_aula | host(3) }}` (tercera
 adreça útil de la xarxa), `{{ ip_pve | octet(4) }}`.
 
 Els secrets mai no arriben en clar a un equip d'alumne. HeimdEye no deixa desar codi que ho faria.

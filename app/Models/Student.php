@@ -94,6 +94,18 @@ class Student extends Model
             ->withPivotValue('acces', ModuleAccess::Read->value);
     }
 
+    /**
+     * Condicions SQL de «s'avalua en aquest mòdul» per a les consultes amb joins (alumnes + modul_alumne):
+     * mòdul propi, i alumne o professor amb entorn. Les mateixes que Module::students().
+     */
+    public static function evaluatedConstraint(\Illuminate\Database\Query\Builder $query): void
+    {
+        $query->where('modul_alumne.acces', ModuleAccess::Own->value)
+            ->where(fn ($q) => $q->where('alumnes.rol', MemberRole::Student->value)
+                ->orWhereNotNull('alumnes.token_agent')
+                ->orWhereExists(fn ($v) => $v->selectRaw('1')->from('variables')->whereColumn('variables.alumne_id', 'alumnes.id')));
+    }
+
     /** Només els alumnes (sense els professors amb entorn): el Leaderboard, l'importador. */
     public function scopeOnlyStudents(Builder $query): Builder
     {

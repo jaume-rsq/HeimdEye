@@ -2,13 +2,26 @@
 titol: Novetats
 ordre: 0
 per: [professors]
-actualitzat: 2026-11-28
+actualitzat: 2026-11-30
 ---
 
 # Novetats
 
 Darrers canvis de HeimdEye, el més nou primer. Les pàgines d'ajuda que han
 canviat les darreres dues setmanes surten marcades amb **nou** al menú de l'esquerra.
+
+## 30/11/2026
+
+- **Persones per curs**: professors i alumnes es gestionen igual a **Inventari → Persones**. Cada
+  persona té una fitxa per curs amb el rol (alumne, professor o admin del curs), els mòduls propis
+  i els aliens (només lectura). L'admin global és una marca de l'usuari. Vegeu
+  [Inventari](?doc=inventari).
+- **Ordre** substitueix la taula: ordena les llistes i a les plantilles és `{{ ordre }}`
+  (`{{ num_taula }}` continua funcionant). La **X** passa a ser una variable de la persona.
+- Un professor amb entorn de proves (variables o agent) surt al Seguiment dels seus mòduls, però
+  mai al leaderboard.
+- **Copiar professors** d'un curs a un altre, i l'importador accepta columnes lliures (cada una
+  es desa com a variable).
 
 ## 28/11/2026
 

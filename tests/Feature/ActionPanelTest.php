@@ -190,7 +190,7 @@ class ActionPanelTest extends TestCase
     public function test_create_makes_version_one_and_edit_only_versions_real_changes(): void
     {
         $this->actingAs($this->teacher);
-        $student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $student = $this->module->students()->orderBy('ordre')->firstOrFail();
 
         $create = Livewire::test(CreateAction::class)
             ->fillForm([
@@ -284,7 +284,7 @@ class ActionPanelTest extends TestCase
         Queue::fake();
         $this->actingAs($this->teacher);
         $action = $this->action([['name' => 'usuari_pve', 'label' => 'Usuari', 'default' => 'he{{num_taula}}']]);
-        $student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $student = $this->module->students()->orderBy('ordre')->firstOrFail();
         $expected = 'he'.app(VariableResolver::class)->resolve($student, $this->module)['num_taula'];
 
         Livewire::test(ManageActionRuns::class, ['record' => $action->id])
@@ -328,7 +328,7 @@ class ActionPanelTest extends TestCase
     {
         $this->actingAs($this->teacher);
         $action = $this->action();
-        $students = $this->module->students()->where('es_actiu', true)->orderBy('num_taula')->get();
+        $students = $this->module->students()->where('es_actiu', true)->orderBy('ordre')->get();
         foreach ($students as $student) {
             $this->record($action, $student, ActionStatus::Ok);
         }
@@ -369,7 +369,7 @@ class ActionPanelTest extends TestCase
         Queue::fake();
         $this->actingAs($this->teacher);
         $action = $this->action();
-        $student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $student = $this->module->students()->orderBy('ordre')->firstOrFail();
 
         $edit = Livewire::test(EditAction::class, ['record' => $action->id])
             ->callAction('provarExecutar', ['alumnes' => [(string) $student->id]])

@@ -84,13 +84,15 @@ Xarxa	Taula	Alumne	eMail	alum
 192.168.20.32/28	Taula01	Cognoms, Nom	usuari@iesjulioantonio.cat	alum32
 ```
 
-L'usuari és la part del correu abans de l'`@`, i X = 20 + número de taula. Si el fitxer no
+L'usuari és la part del correu abans de l'`@`, l'ordre és el número de taula i la X (variable
+pròpia) = 20 + taula. Columnes opcionals: `rol` (alumne, professor, admin) i `usuari`; qualsevol
+altra columna es desa com a variable pròpia. Si el fitxer no
 existeix, es carrega `students.example.csv` (si és buit, no es crea cap alumne). Els tests
 sempre fan servir els 10 alumnes ficticis de `tests/fixtures/students.csv`.
 
 Cada alumne rep `xarxa_aula` (columna Xarxa) i `nom_alum` (columna alum) com a variables pròpies.
 
-Durant el curs, la mateixa llista s'importa des del panell (Alumnes → **Importar llista**):
+Durant el curs, la mateixa llista s'importa des del panell (Inventari → Persones → **Importar llista**):
 s'enganxa o s'arrossega el fitxer (es llegeix al navegador, no es puja), es previsualitzen els
 alumnes nous, els canvis i els que ja no hi són, i només s'aplica en confirmar. Els que no hi són
 es poden marcar inactius; no s'esborra mai cap alumne. El seeder fa servir el mateix servei
@@ -206,8 +208,17 @@ Els noms de taules i camps són en català (sense accents); les classes PHP es m
 - `grups`: grups-classe d'un curs (codi únic per curs, cicle opcional). Un alumne és d'un grup
   (`alumnes.grup_id`, opcional) i es matricula als mòduls que calgui. Un grup amb alumnes no es
   pot esborrar; esborrar el curs esborra els seus grups.
-- `alumnes` pertanyen a un curs i un cicle i es matriculen a mòduls (`modul_alumne`).
-  Els professors s'assignen a mòduls (`modul_professor`).
+- `usuaris` és la persona (el correu amb què entra); `es_admin` = admin de tota la instal·lació.
+- `alumnes` són les **fitxes per curs** (a la interfície, «Persones»), de professors i alumnes:
+  `rol` (`alumne`, `professor` o `admin` del curs), `ordre` (ordena les llistes; a les plantilles
+  `{{ ordre }}` i `{{ num_taula }}`), grup, àlies, token de l'agent. Únic (usuari, curs). La resta
+  de dades (la X, la xarxa…) són variables pròpies (`variables` amb nivell `alumne`).
+- `modul_alumne` relaciona fitxes i mòduls amb `acces`: `propi` (matriculat / l'imparteix) o
+  `lectura` (mòdul alien). Un professor s'avalua (checks, Seguiment, mai leaderboard) només si té
+  entorn: variables pròpies o agent.
+- `usuaris.rol`, `alumnes.num_taula`, `alumnes.x` i `modul_professor` queden de l'esquema anterior
+  fins a la neteja; ja no decideixen res, llevat que el rol antic de professor encara dona accés
+  al panell.
 - `checks`: tipus obligatori/opcional, punts, `es_actiu` (null = segueix `actiu_des`/`actiu_fins`),
   `data_limit` i bonus de puntualitat en %. El codi és a `versions_check` (vegeu «Codi» més avall).
 - `execucions`: un lot per nocturna, execució manual o acció. `execucions_check`: log de cada

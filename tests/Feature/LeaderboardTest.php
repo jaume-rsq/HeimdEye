@@ -57,7 +57,7 @@ class LeaderboardTest extends TestCase
 
     public function test_points_bonus_teacher_override_and_order(): void
     {
-        [$s1, $s2, $s3, $s4] = $this->module->students()->orderBy('num_taula')->limit(4)->get()->all();
+        [$s1, $s2, $s3, $s4] = $this->module->students()->orderBy('ordre')->limit(4)->get()->all();
         $s2->update(['alies' => 'Fènix']);
         [$a, $b, $future, $off] = $this->checks;
 
@@ -79,14 +79,14 @@ class LeaderboardTest extends TestCase
         // Empat a 15: va davant qui hi va arribar abans (s2 el 5/10, s3 el 12/10).
         $this->assertSame([$s2->id, $s3->id, $s1->id], array_map(fn ($r) => $r['student']->id, array_slice($board['rows'], 0, 3)));
         $this->assertSame('Fènix', $rows[$s2->id]['nom_public']);
-        $this->assertSame(sprintf('Taula %02d', $s1->num_taula), $rows[$s1->id]['nom_public']);
+        $this->assertSame(sprintf('Alumne %02d', $s1->ordre), $rows[$s1->id]['nom_public']);
         $this->assertSame([1, 1, 100], [$rows[$s1->id]['obligatoris'], $rows[$s1->id]['obligatoris_total'], $rows[$s1->id]['percentatge']]);
         $this->assertSame(20.0, $board['punts_maxims']);
     }
 
     public function test_an_achieved_check_keeps_its_points_when_it_stops_passing(): void
     {
-        [$s1, $s2] = $this->module->students()->orderBy('num_taula')->limit(2)->get()->all();
+        [$s1, $s2] = $this->module->students()->orderBy('ordre')->limit(2)->get()->all();
         [$a] = $this->checks;
         foreach ([[$s1, CheckStatus::Fail], [$s2, CheckStatus::Unavailable]] as [$student, $now]) {
             CheckStudent::create(['check_id' => $a->id, 'alumne_id' => $student->id, 'estat_actual' => $now, 'data_primer_assoliment' => '2026-10-05 10:00']);
@@ -109,14 +109,14 @@ class LeaderboardTest extends TestCase
 
     public function test_public_page_shows_aliases_but_never_names(): void
     {
-        $student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $student = $this->module->students()->orderBy('ordre')->firstOrFail();
         $student->update(['alies' => 'Fènix']);
 
         $this->get('/leaderboard')
             ->assertOk()
             ->assertSee('href="/favicon-32x32.png?v=', false)
             ->assertSee('Fènix')
-            ->assertSee('Taula 02')
+            ->assertSee('Alumne 02')
             ->assertDontSee($student->nom_complet)
             ->assertDontSee($student->usuari);
     }
@@ -124,7 +124,7 @@ class LeaderboardTest extends TestCase
     public function test_panel_page_shows_names(): void
     {
         $this->actingAs(User::create(['nom' => 'Prof', 'email' => 'prof@example.com', 'password' => 'secret', 'rol' => Role::Teacher, 'es_actiu' => true]));
-        $student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $student = $this->module->students()->orderBy('ordre')->firstOrFail();
 
         Livewire::test(LeaderboardPage::class)->assertSee($student->nom_complet)->assertSee('Versió pública');
         $this->get(LeaderboardPage::getUrl())->assertOk()->assertSee('href="/favicon.ico?v=', false);

@@ -53,7 +53,7 @@ class ConnectionTestTest extends TestCase
             'nom' => 'win', 'grup_ansible' => 'wins', 'nom_host' => 'win{{num_taula}}', 'adreca' => '127.0.0.1', 'posicio' => 4,
             'variables_connexio' => ['ansible_connection' => 'winrm', 'ansible_port' => 1],
         ]);
-        $students = Student::whereIn('usuari', ['alumne01', 'alumne02'])->orderBy('num_taula')->get();
+        $students = Student::whereIn('usuari', ['alumne01', 'alumne02'])->orderBy('ordre')->get();
 
         $results = app(ConnectionTester::class)->test($this->module, $students, collect([$this->local, $broken, $api, $windows]));
 
@@ -68,7 +68,7 @@ class ConnectionTestTest extends TestCase
 
     public function test_overview_tests_a_row_and_shows_the_result(): void
     {
-        $student = $this->module->students()->where('es_actiu', true)->orderBy('num_taula')->firstOrFail();
+        $student = $this->module->students()->where('es_actiu', true)->orderBy('ordre')->firstOrFail();
 
         Livewire::test(InventoryOverview::class, ['modul' => $this->module->id])
             ->call('testConnection', $student->id)

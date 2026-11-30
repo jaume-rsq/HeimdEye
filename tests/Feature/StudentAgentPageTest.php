@@ -27,7 +27,7 @@ class StudentAgentPageTest extends TestCase
     {
         parent::setUp();
         $this->student = Module::where('codi', '9991')->firstOrFail()
-            ->students()->orderBy('num_taula')->firstOrFail();
+            ->students()->orderBy('ordre')->firstOrFail();
         $this->user = User::create(['nom' => 'Alumne', 'email' => 'alumne-test@example.com', 'password' => 'secret', 'rol' => Role::Student, 'es_actiu' => true]);
         $this->student->forceFill(['usuari_id' => $this->user->id])->save();
         $this->actingAs($this->user);

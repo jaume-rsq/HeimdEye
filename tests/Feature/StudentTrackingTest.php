@@ -44,10 +44,10 @@ class StudentTrackingTest extends TestCase
         parent::setUp();
 
         $this->module = Module::where('codi', '9991')->firstOrFail();
-        $this->student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $this->student = $this->module->students()->orderBy('ordre')->firstOrFail();
         $this->check = Check::whereIn('tasca_id', $this->module->tasks()->select('tasques.id'))->orderBy('id')->firstOrFail();
         $this->teacher = User::create(['nom' => 'Prof', 'email' => 'prof@example.com', 'password' => 'secret', 'rol' => Role::Teacher, 'es_actiu' => true]);
-        $this->teacher->modules()->attach($this->module);
+        $this->teacher->teach($this->module);
         $this->actingAs($this->teacher);
     }
 
@@ -86,7 +86,7 @@ class StudentTrackingTest extends TestCase
             ->assertSee($this->student->nom_complet)
             ->assertSee($this->check->nom);
 
-        $this->teacher->modules()->detach();
+        $this->teacher->members->each(fn ($m) => $m->modules()->detach());
         Livewire::test(StudentTracking::class)->assertSee('No hi ha cap alumne en els teus mòduls.');
     }
 
@@ -262,7 +262,7 @@ class StudentTrackingTest extends TestCase
         Livewire::test(StudentTracking::class, ['alumne' => $this->student->id])->assertSee($editUrl, false);
 
         // Un professor que no imparteix el mòdul no el pot editar (aquí, sense mòduls: un admin el veu tot).
-        $this->teacher->modules()->detach();
+        $this->teacher->members->each(fn ($m) => $m->modules()->detach());
         $admin = User::create(['nom' => 'Admin', 'email' => 'admin2@example.com', 'password' => 'secret', 'rol' => Role::Admin, 'es_actiu' => true]);
         $component = Livewire::actingAs($admin)->test(StudentTracking::class, ['alumne' => $this->student->id]);
         $this->assertTrue($component->instance()->canEdit($this->check));

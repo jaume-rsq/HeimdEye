@@ -89,7 +89,7 @@ class ScopeFiltersTest extends TestCase
 
     public function test_leaderboard_and_tracking_pick_the_course_first(): void
     {
-        $student = Student::create(['curs_id' => $this->other->curs_id, 'cicle_id' => $this->other->cicle_id, 'usuari' => 'futur01', 'nom_complet' => 'Alumne Futur', 'num_taula' => 1, 'es_actiu' => true,
+        $student = Student::create(['curs_id' => $this->other->curs_id, 'cicle_id' => $this->other->cicle_id, 'usuari' => 'futur01', 'nom_complet' => 'Alumne Futur', 'ordre' => 1, 'es_actiu' => true,
             'grup_id' => Group::where('codi', 'FUTUR')->value('id')]);
         $this->other->students()->attach($student);
 

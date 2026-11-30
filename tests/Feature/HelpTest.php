@@ -73,7 +73,7 @@ class HelpTest extends TestCase
     public function test_students_only_see_the_pages_for_them(): void
     {
         $module = Module::where('codi', '9991')->sole();
-        $student = $module->students()->orderBy('num_taula')->firstOrFail();
+        $student = $module->students()->orderBy('ordre')->firstOrFail();
         $user = User::create(['nom' => 'Alumne', 'email' => 'alumne@example.com', 'password' => 'secret', 'rol' => Role::Student, 'es_actiu' => true]);
         $student->update(['usuari_id' => $user->id]);
 

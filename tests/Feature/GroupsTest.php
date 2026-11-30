@@ -43,11 +43,11 @@ class GroupsTest extends TestCase
         $this->module = Module::where('codi', '9991')->firstOrFail();
         $this->smix2 = Group::where('codi', 'SMIX2')->firstOrFail();
         $this->other = Group::create(['curs_id' => $this->module->curs_id, 'codi' => 'SMIX1', 'nom' => '1r SMIX']);
-        $this->moved = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $this->moved = $this->module->students()->orderBy('ordre')->firstOrFail();
         $this->moved->update(['grup_id' => $this->other->id]);
 
         $teacher = User::create(['nom' => 'Prof', 'email' => 'prof@example.com', 'password' => 'secret', 'rol' => Role::Teacher, 'es_actiu' => true]);
-        $teacher->modules()->attach($this->module);
+        $teacher->teach($this->module);
         $this->actingAs($teacher);
     }
 
@@ -94,7 +94,7 @@ class GroupsTest extends TestCase
 
         Livewire::test(LeaderboardPage::class, ['grup' => $this->other->id])
             ->assertSee($this->moved->nom_complet)
-            ->assertDontSee($this->smix2->students()->orderBy('num_taula')->first()->nom_complet);
+            ->assertDontSee($this->smix2->students()->orderBy('ordre')->first()->nom_complet);
     }
 
     public function test_the_public_leaderboard_lists_groups_and_only_their_modules(): void
@@ -144,7 +144,7 @@ class GroupsTest extends TestCase
             ->assertSet('alumne', $this->moved->id)
             ->assertSee('SMIX1 · 1r SMIX');
 
-        $first = $this->smix2->students()->orderBy('num_taula')->firstOrFail();
+        $first = $this->smix2->students()->orderBy('ordre')->firstOrFail();
         Livewire::test(StudentTracking::class, ['grup' => $this->other->id])
             ->set('grup', $this->smix2->id)
             ->assertSet('alumne', $first->id)
@@ -167,8 +167,8 @@ class GroupsTest extends TestCase
 
     public function test_the_picked_group_and_student_are_remembered_between_screens(): void
     {
-        $first = $this->smix2->students()->orderBy('num_taula')->firstOrFail();
-        $second = $this->smix2->students()->orderBy('num_taula')->skip(1)->firstOrFail();
+        $first = $this->smix2->students()->orderBy('ordre')->firstOrFail();
+        $second = $this->smix2->students()->orderBy('ordre')->skip(1)->firstOrFail();
 
         Livewire::test(LeaderboardPage::class)
             ->assertSet('grup', $this->other->id)

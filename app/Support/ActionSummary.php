@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\ActionOverview;
 use App\Enums\ActionStatus;
 use App\Models\Action;
+use App\Models\Student;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -36,7 +37,7 @@ final class ActionSummary
         $actions = DB::table('accions')
             ->when($actionIds !== null, fn ($q) => $q->whereIn('accions.id', $actionIds))
             ->leftJoin('modul_alumne', 'modul_alumne.modul_id', '=', 'accions.modul_id')
-            ->leftJoin('alumnes', fn ($join) => $join->on('alumnes.id', '=', 'modul_alumne.alumne_id')->where('alumnes.es_actiu', true))
+            ->leftJoin('alumnes', fn ($join) => $join->on('alumnes.id', '=', 'modul_alumne.alumne_id')->where('alumnes.es_actiu', true)->where(fn ($q) => Student::evaluatedConstraint($q)))
             ->groupBy('accions.id')
             ->selectRaw('accions.id, count(alumnes.id) as n')
             ->pluck('n', 'accions.id');
@@ -50,7 +51,7 @@ final class ActionSummary
         $runs = fn () => DB::table('execucions_accio as r')
             ->join('accions', 'accions.id', '=', 'r.accio_id')
             ->join('alumnes', fn ($join) => $join->on('alumnes.id', '=', 'r.alumne_id')->where('alumnes.es_actiu', true))
-            ->join('modul_alumne', fn ($join) => $join->on('modul_alumne.alumne_id', '=', 'r.alumne_id')->on('modul_alumne.modul_id', '=', 'accions.modul_id'))
+            ->join('modul_alumne', fn ($join) => $join->on('modul_alumne.alumne_id', '=', 'r.alumne_id')->on('modul_alumne.modul_id', '=', 'accions.modul_id')->where(fn ($q) => Student::evaluatedConstraint($q)))
             ->whereIn('r.id', $latest);
 
         $counts = $runs()

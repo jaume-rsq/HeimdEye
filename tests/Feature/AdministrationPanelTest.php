@@ -94,7 +94,7 @@ class AdministrationPanelTest extends TestCase
 
     public function test_students_can_be_deactivated_in_bulk(): void
     {
-        $students = Student::orderBy('num_taula')->limit(2)->get();
+        $students = Student::orderBy('ordre')->limit(2)->get();
 
         Livewire::test(ListStudents::class)->selectTableRecords($students->modelKeys())->callAction(TestAction::make('desactivar')->table()->bulk());
 
@@ -103,7 +103,7 @@ class AdministrationPanelTest extends TestCase
 
     public function test_students_can_be_deleted_in_bulk_after_typing_esborrar(): void
     {
-        $students = Student::orderBy('num_taula')->limit(2)->get();
+        $students = Student::orderBy('ordre')->limit(2)->get();
         $kept = Student::count() - 2;
         $action = TestAction::make('esborrar')->table()->bulk();
 

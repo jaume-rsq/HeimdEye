@@ -119,7 +119,7 @@ class Tiquet2TecnoServeisSeederTest extends TestCase
     {
         $this->seed(Tiquet2TecnoServeisSeeder::class);
         $incident = Incident::where('bloc_id', $this->block->id)->sole();
-        $student = $this->module->students()->orderBy('num_taula')->first();
+        $student = $this->module->students()->orderBy('ordre')->first();
 
         app(IncidentLauncher::class)->launch($incident, [$student->id => $incident->options->take(3)->modelKeys()], 'aleatori', 3, null, null);
 

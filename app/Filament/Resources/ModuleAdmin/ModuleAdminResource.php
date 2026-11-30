@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\ModuleAdmin;
 
 use App\Enums\ModuleKind;
-use App\Enums\Role;
 use App\Filament\Pages\InventoryOverview;
 use App\Filament\Resources\ModuleAdmin\Pages\CreateModule;
 use App\Filament\Resources\ModuleAdmin\Pages\EditModule;
@@ -20,10 +19,10 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;

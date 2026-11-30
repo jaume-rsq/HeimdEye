@@ -309,7 +309,7 @@ class RunnerTest extends TestCase
     public function test_student_option_accepts_the_table_number(): void
     {
         $check = $this->check('echo ok');
-        $table = Student::where('usuari', 'alumne03')->value('num_taula');
+        $table = Student::where('usuari', 'alumne03')->value('ordre');
 
         $this->artisan('heimdeye:run', ['--check' => [$check->id], '--student' => [(string) $table], '--dry' => true])
             ->expectsOutputToContain('alumne03')

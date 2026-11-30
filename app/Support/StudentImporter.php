@@ -74,7 +74,7 @@ class StudentImporter
     public function attributes(array $row): array
     {
         if (! str_contains($row['email'] ?? '', '@')) {
-            throw new InvalidArgumentException("Fila no vàlida: correu «".($row['email'] ?? '')."».");
+            throw new InvalidArgumentException('Fila no vàlida: correu «'.($row['email'] ?? '').'».');
         }
 
         $order = null;

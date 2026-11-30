@@ -42,7 +42,7 @@ class LibraryTest extends TestCase
         $this->module = Module::where('codi', '9991')->firstOrFail();
         // Un professor que no imparteix la biblioteca també hi pot treballar.
         $this->teacher = User::create(['nom' => 'Prof', 'email' => 'prof@example.com', 'password' => 'secret', 'rol' => Role::Teacher, 'es_actiu' => true]);
-        $this->teacher->modules()->attach($this->module);
+        $this->teacher->teach($this->module);
     }
 
     private function libraryCheck(Executor $executor, string $code): Check
@@ -95,7 +95,7 @@ class LibraryTest extends TestCase
         Queue::fake();
         $this->actingAs($this->teacher);
         $check = $this->libraryCheck(Executor::Ssh, "# hosts: qualsevol\nss -ltn | grep -q ':22 '");
-        $student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $student = $this->module->students()->orderBy('ordre')->firstOrFail();
 
         Livewire::test(EditCheck::class, ['record' => $check->id])
             ->callAction('provar', ['context' => $this->module->id, 'alumnes' => [(string) $student->id], 'equips' => ['vm_dns_bind']])

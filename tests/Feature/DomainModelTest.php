@@ -160,9 +160,9 @@ class DomainModelTest extends TestCase
         unlink($path);
 
         $student = Student::where('usuari', 'prova')->firstOrFail();
-        $this->assertSame(31, $student->x);
+        $this->assertSame('31', $student->variables['x']);
         $this->assertSame('Prova, Alumne', $student->nom_complet);
-        $this->assertSame('Taula 11', $student->publicName());
+        $this->assertSame('Alumne 11', $student->publicName());
     }
 
     public function test_inventory_has_the_hosts_of_each_student(): void

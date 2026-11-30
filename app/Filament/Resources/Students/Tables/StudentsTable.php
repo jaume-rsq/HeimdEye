@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\Students\Tables;
 
-use App\Filament\Support\ScopeFilters;
 use App\Enums\MemberRole;
+use App\Filament\Support\ScopeFilters;
 use App\Models\Group;
 use App\Models\Student;
 use Filament\Actions\BulkAction;

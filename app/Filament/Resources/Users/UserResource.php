@@ -2,19 +2,17 @@
 
 namespace App\Filament\Resources\Users;
 
+use App\Enums\MemberRole;
 use App\Enums\Role;
 use App\Filament\Resources\Users\Pages\ManageUsers;
-use App\Enums\MemberRole;
 use App\Models\Student;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -127,11 +125,21 @@ class UserResource extends Resource
             ->filters([
                 SelectFilter::make('tipus')
                     ->label('Tipus')
-                    ->options(['admin' => 'Admin global', ...MemberRole::options()])
-                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
-                        null, '' => $query,
-                        'admin' => $query->where('es_admin', true),
-                        default => $query->whereHas('members', fn (Builder $m) => $m->where('rol', $data['value'])),
+                    ->multiple()
+                    ->options(['global' => 'Admin global', ...MemberRole::options()])
+                    ->default(['global', MemberRole::CourseAdmin->value, MemberRole::Teacher->value])
+                    ->query(function (Builder $query, array $data) {
+                        $values = $data['values'] ?? [];
+                        if ($values === []) {
+                            return $query;
+                        }
+                        $roles = array_values(array_diff($values, ['global']));
+
+                        return $query->where(fn (Builder $q) => $q
+                            ->when(in_array('global', $values, true), fn (Builder $w) => $w->orWhere('es_admin', true))
+                            ->when($roles !== [], fn (Builder $w) => $w->orWhereHas('members', fn (Builder $m) => $m->whereIn('rol', $roles)))
+                            // Rol antic de professor, sense fitxa encara.
+                            ->when(in_array(MemberRole::Teacher->value, $roles, true), fn (Builder $w) => $w->orWhere('rol', Role::Teacher->value)));
                     }),
                 TernaryFilter::make('es_actiu')->label('Actiu'),
             ])
