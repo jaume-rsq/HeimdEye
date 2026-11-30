@@ -276,7 +276,7 @@ class RunnerTest extends TestCase
     public function test_recorder_keeps_the_first_pass_date(): void
     {
         $check = $this->check('true');
-        $student = Student::firstOrFail();
+        $student = Student::onlyStudents()->orderBy('id')->firstOrFail();
         $batch = RunBatch::create(['modul_id' => $check->task->block->modul_id, 'origen' => 'manual', 'totals' => ['expected' => 2]]);
         $recorder = app(ResultRecorder::class);
 
@@ -353,7 +353,7 @@ class RunnerTest extends TestCase
         $check = $this->check("# hosts: tancats\ntrue", Executor::Ssh);
         $batch = RunBatch::create(['modul_id' => $check->task->block->modul_id, 'origen' => 'nocturna']);
 
-        $job = (new RunCheck($batch, $check, Student::firstOrFail()))->withFakeQueueInteractions();
+        $job = (new RunCheck($batch, $check, Student::onlyStudents()->orderBy('id')->firstOrFail()))->withFakeQueueInteractions();
         $job->handle(app(CheckRunner::class), app(ResultRecorder::class));
 
         $job->assertReleased(180);
@@ -444,7 +444,7 @@ class RunnerTest extends TestCase
     {
         $check = $this->check('echo v1');
         $batch = RunBatch::create(['modul_id' => $check->task->block->modul_id, 'origen' => 'nocturna', 'totals' => ['expected' => 1]]);
-        $job = new RunCheck($batch, $check, Student::firstOrFail());
+        $job = new RunCheck($batch, $check, Student::onlyStudents()->orderBy('id')->firstOrFail());
         $first = $check->currentVersion;
         $check->versions()->create(['versio' => 2, 'codi' => 'echo v2', 'temps_max_seg' => 10]);
 
