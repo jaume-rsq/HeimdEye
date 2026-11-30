@@ -159,7 +159,7 @@ trait TestsDraftVersion
             ->modalWidth('4xl')
             ->schema(function () {
                 $action = $this->draftAction();
-                $students = $action->module->students()->where('es_actiu', true)->orderBy('num_taula')->get();
+                $students = $action->module->students()->where('es_actiu', true)->orderBy('ordre')->get();
 
                 return [
                     Select::make('check_id')

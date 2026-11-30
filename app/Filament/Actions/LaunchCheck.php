@@ -57,7 +57,7 @@ class LaunchCheck
                 : self::students($record)->modelKeys())])
             ->action(function (Check $record, array $data, Action $action) {
                 $version = $record->currentVersion;
-                $students = Student::whereKey(array_map('intval', $data['alumnes']))->orderBy('num_taula')->get();
+                $students = Student::whereKey(array_map('intval', $data['alumnes']))->orderBy('ordre')->get();
                 try {
                     app(CheckRunner::class)->launch($record, $students, auth()->user());
                 } catch (InvalidArgumentException $e) {
@@ -104,7 +104,7 @@ class LaunchCheck
                     Notification::make()->danger()->title('Marca checks d\'un sol mòdul')->send();
                     $action->halt();
                 }
-                $students = Student::whereKey(array_map('intval', $data['alumnes']))->orderBy('num_taula')->get();
+                $students = Student::whereKey(array_map('intval', $data['alumnes']))->orderBy('ordre')->get();
                 $queued = 0;
                 $errors = [];
                 foreach ($records->load(['currentVersion', 'task.block.module']) as $check) {
@@ -133,7 +133,7 @@ class LaunchCheck
     /** @return Collection<int, Student> alumnes actius del mòdul del check */
     public static function students(Check $check): Collection
     {
-        return $check->module->students()->where('es_actiu', true)->orderBy('num_taula')->get();
+        return $check->module->students()->where('es_actiu', true)->orderBy('ordre')->get();
     }
 
     /**
@@ -152,12 +152,12 @@ class LaunchCheck
 
         return RowPicker::make('alumnes')
             ->label('Alumnes')
-            ->headers(['Taula', 'Usuari', 'Nom', 'X', ...($check?->exists ? ['Darrera execució'] : [])])
+            ->headers(['Ordre', 'Usuari', 'Nom', 'X', ...($check?->exists ? ['Darrera execució'] : [])])
             ->rows($students->mapWithKeys(fn (Student $s) => [$s->id => [
-                sprintf('%02d', $s->num_taula),
+                $s->orderLabel(),
                 $s->usuari,
                 $s->nom_complet,
-                (string) $s->x,
+                ($s->variables['x'] ?? ''),
                 ...($check?->exists ? [$last[$s->id] ?? 'mai'] : []),
             ]])->all());
     }

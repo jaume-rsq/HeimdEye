@@ -224,7 +224,7 @@ class InventoryOverview extends Page
         $students = $module->students()->where('es_actiu', true)
             ->when($this->grup, fn ($q) => $q->where('grup_id', $this->grup))
             ->when($studentId, fn ($q) => $q->whereKey($studentId))
-            ->orderBy('num_taula')
+            ->orderBy('ordre')
             ->get();
         if ($types->isEmpty()) {
             return;

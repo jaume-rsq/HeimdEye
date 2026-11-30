@@ -35,11 +35,11 @@
                     <td>
                         @if ($names && isset($link))
                             <a href="{{ $link($row['student']) }}" style="text-decoration: none; color: inherit"><strong>{{ $row['nom_public'] }}</strong>
-                                <div class="sub">{{ sprintf('%02d', $row['student']->num_taula) }} · {{ $row['student']->nom_complet }} →</div></a>
+                                <div class="sub">{{ $row['student']->orderLabel() }} · {{ $row['student']->nom_complet }} →</div></a>
                         @else
                             <strong>{{ $row['nom_public'] }}</strong>
                             @if ($names)
-                                <div class="sub">{{ sprintf('%02d', $row['student']->num_taula) }} · {{ $row['student']->nom_complet }}</div>
+                                <div class="sub">{{ $row['student']->orderLabel() }} · {{ $row['student']->nom_complet }}</div>
                             @endif
                         @endif
                     </td>

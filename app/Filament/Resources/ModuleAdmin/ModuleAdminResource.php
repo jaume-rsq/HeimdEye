@@ -20,6 +20,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -82,12 +83,10 @@ class ModuleAdminResource extends Resource
                             ->visible(fn (Get $get) => $get('tipus') === ModuleKind::Free->value)
                             ->columnSpanFull(),
                         Textarea::make('descripcio')->label('Descripció')->rows(2)->columnSpanFull(),
-                        Select::make('teachers')
+                        TextEntry::make('professors')
                             ->label('Professors')
-                            ->relationship('teachers', 'email', fn ($query) => $query->whereIn('rol', [Role::Teacher->value, Role::Admin->value]))
-                            ->getOptionLabelFromRecordUsing(fn (User $user) => $user->nom ?: $user->email)
-                            ->multiple()
-                            ->preload()
+                            ->state(fn (?Module $record) => $record?->teachers()->orderBy('nom')->get()->map(fn (User $u) => $u->nom ?: $u->email)->implode(', ') ?: '—')
+                            ->helperText('Es canvien a Inventari → Persones: la fitxa del professor en aquest curs, amb els mòduls propis.')
                             ->columnSpanFull(),
                     ]),
                 Section::make('Blocs i tasques')

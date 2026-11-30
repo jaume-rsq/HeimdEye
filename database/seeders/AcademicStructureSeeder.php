@@ -49,7 +49,7 @@ class AcademicStructureSeeder extends Seeder
 
         $admin = User::updateOrCreate(
             ['email' => config('heimdeye.admin.email')],
-            ['nom' => config('heimdeye.admin.name'), 'rol' => Role::Admin],
+            ['nom' => config('heimdeye.admin.name'), 'rol' => Role::Admin, 'es_admin' => true],
         );
 
         $module = Module::updateOrCreate(
@@ -79,6 +79,6 @@ class AcademicStructureSeeder extends Seeder
             $module->variables()->updateOrCreate(['nivell' => Level::Module, 'clau' => $key], ['valor' => $value]);
         }
 
-        $module->teachers()->syncWithoutDetaching([$admin->id]);
+        $module->addTeacher($admin);
     }
 }

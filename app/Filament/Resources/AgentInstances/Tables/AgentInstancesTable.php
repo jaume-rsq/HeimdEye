@@ -75,7 +75,7 @@ class AgentInstancesTable
                 TextColumn::make('student.nom_complet')
                     ->label('Alumne')
                     ->formatStateUsing(fn (AgentInstance $record) => $record->student
-                        ? sprintf('%02d · %s', $record->student->num_taula, $record->student->nom_complet)
+                        ? $record->student->label()
                         : '—')
                     ->searchable(['nom_complet', 'usuari']),
                 TextColumn::make('estat')

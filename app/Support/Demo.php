@@ -50,7 +50,9 @@ final class Demo
             'rol' => Role::Teacher,
             'es_actiu' => true,
         ]);
-        $user->modules()->sync(Module::pluck('id'));
+        foreach (Module::all() as $module) {
+            $module->addTeacher($user);
+        }
 
         return $user;
     }

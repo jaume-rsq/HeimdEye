@@ -29,7 +29,7 @@ class HostTypeFields
                 ->helperText('Un sol equip per a tothom (p. ex. el servidor Zabbix). Si no, un per alumne.')
                 ->inline(false)
                 ->live(),
-            TextInput::make('nom_host')->label('Nom de host')->required()->live(onBlur: true)->helperText('Plantilla: pve{{num_taula}}-{{usuari}}'),
+            TextInput::make('nom_host')->label('Nom de host')->required()->live(onBlur: true)->helperText('Plantilla: pve{{ordre}}-{{usuari}}'),
             TextInput::make('adreca')->label('Adreça')->required()->live(onBlur: true)->helperText('Plantilla: {{ip_pve}}'),
             Select::make('secret_acces_id')
                 ->label('Accés')

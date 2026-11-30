@@ -29,7 +29,7 @@ class EditStudent extends EditRecord
 
     public function getTitle(): string
     {
-        return sprintf('%02d · %s', $this->record->num_taula, $this->record->nom_complet);
+        return $this->record->label();
     }
 
     protected function getHeaderActions(): array

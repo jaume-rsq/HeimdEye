@@ -31,7 +31,7 @@ class ImportStudents extends Page
 {
     protected static string $resource = StudentResource::class;
 
-    protected static ?string $title = 'Importar alumnes';
+    protected static ?string $title = 'Importar persones';
 
     protected string $view = 'filament.pages.import-students';
 
@@ -78,7 +78,7 @@ class ImportStudents extends Page
                         View::make('filament.import-dropzone'),
                         Textarea::make('text')
                             ->label('Llista')
-                            ->helperText('Capçalera: '.implode(', ', StudentImporter::COLUMNS).'. Separada per comes o tabuladors (es pot enganxar directament del full de càlcul).')
+                            ->helperText('Capçalera amb, com a mínim, '.implode(', ', StudentImporter::COLUMNS).'. Opcionals: taula (o ordre), rol (alumne, professor, admin) i usuari. Cada columna més es desa com a variable de la persona. Separada per comes o tabuladors (es pot enganxar directament del full de càlcul).')
                             ->rows(10)
                             ->extraInputAttributes(['style' => 'font-family: ui-monospace, monospace; font-size: .8rem'])
                             ->required()
@@ -141,7 +141,7 @@ class ImportStudents extends Page
             return;
         }
 
-        $label = fn (array|Student $s) => sprintf('%02d · %s (%s)', $s['num_taula'], $s['nom_complet'], $s['usuari']);
+        $label = fn (array|Student $s) => sprintf('%s · %s (%s)', $s['ordre'] === null ? '—' : sprintf('%02d', $s['ordre']), $s['nom_complet'], $s['usuari']);
         $this->preview = [
             'nous' => array_map($label, $plan['nous']),
             'canvis' => array_map(fn (array $c) => [
@@ -155,7 +155,7 @@ class ImportStudents extends Page
 
     private function confirmText(): string
     {
-        $parts = [count($this->preview['nous']).' alumnes nous', count($this->preview['canvis']).' amb canvis'];
+        $parts = [count($this->preview['nous']).' persones noves', count($this->preview['canvis']).' amb canvis'];
         if (($this->data['desactivar'] ?? false) && $this->preview['absents']) {
             $parts[] = count($this->preview['absents']).' passaran a inactius';
         }

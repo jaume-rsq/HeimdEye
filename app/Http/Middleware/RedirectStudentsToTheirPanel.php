@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Enums\Role;
 use Closure;
 use Filament\Http\Middleware\Authenticate;
 use Illuminate\Support\Facades\Auth;
@@ -17,7 +16,7 @@ class RedirectStudentsToTheirPanel extends Authenticate
 {
     public function handle($request, Closure $next, ...$guards): Response
     {
-        if (Auth::user()?->rol === Role::Student) {
+        if (($user = Auth::user()) && ! $user->isTeacher()) {
             return redirect('/alumne');
         }
 

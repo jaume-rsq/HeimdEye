@@ -49,7 +49,7 @@ class ActionRunsTable
                     ->tooltip(fn ($record) => ($executor = $record->version?->effectiveExecutor()) ? "Executor: {$executor->value}" : null),
                 TextColumn::make('student.nom_complet')
                     ->label('Alumne')
-                    ->formatStateUsing(fn (ActionRun $record) => sprintf('%02d · %s', $record->student->num_taula, $record->student->nom_complet))
+                    ->formatStateUsing(fn (ActionRun $record) => $record->student->label())
                     ->searchable(['nom_complet', 'usuari']),
                 TextColumn::make('triggeredBy.nom')
                     ->label('Llançat per')

@@ -134,7 +134,7 @@ class RunChecks extends Command
             ->where('es_actiu', true)
             ->when($this->option('student'), fn (Builder $q, $keys) => $q->where(fn (Builder $q) => $q
                 ->whereIn('usuari', $keys)
-                ->orWhereIn('num_taula', array_filter($keys, 'ctype_digit'))))
+                ->orWhereIn('ordre', array_filter($keys, 'ctype_digit'))))
             ->get();
     }
 }

@@ -69,7 +69,7 @@ class LaunchAction
                 $given = self::givenParams($version->parametres ?? [], $data);
 
                 try {
-                    $students = Student::whereKey(array_map('intval', $data['alumnes']))->orderBy('num_taula')->get();
+                    $students = Student::whereKey(array_map('intval', $data['alumnes']))->orderBy('ordre')->get();
                     app(ActionRunner::class)->launch($record, $students, $data['equips'] ?? [], $given, $simulate, auth()->user());
                 } catch (InvalidArgumentException $e) {
                     Notification::make()->danger()->title($e->getMessage())->send();
@@ -123,7 +123,7 @@ class LaunchAction
      */
     public static function schema(ActionModel $record, array $declared, string $code = ''): array
     {
-        $students = $record->module->students()->where('es_actiu', true)->orderBy('num_taula')->get();
+        $students = $record->module->students()->where('es_actiu', true)->orderBy('ordre')->get();
         $hostTypes = self::codeHostTypes($record, $code);
 
         return [
@@ -244,12 +244,12 @@ class LaunchAction
 
         return RowPicker::make('alumnes')
             ->label('Alumnes')
-            ->headers(['Taula', 'Usuari', 'Nom', 'X', ...($agent ? ['Instància activa'] : []), ...($record?->exists ? ['Darrera execució'] : [])])
+            ->headers(['Ordre', 'Usuari', 'Nom', 'X', ...($agent ? ['Instància activa'] : []), ...($record?->exists ? ['Darrera execució'] : [])])
             ->rows($students->mapWithKeys(fn (Student $s) => [$s->id => [
-                sprintf('%02d', $s->num_taula),
+                $s->orderLabel(),
                 $s->usuari,
                 $s->nom_complet,
-                (string) $s->x,
+                ($s->variables['x'] ?? ''),
                 ...($agent ? [($missing = AgentEditorTests::missingRoles($s, $code)) ? 'no ('.implode(', ', $missing).')' : 'sí'] : []),
                 ...($record?->exists ? [$last[$s->id] ?? 'mai'] : []),
             ]])->all());

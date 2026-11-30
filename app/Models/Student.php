@@ -3,7 +3,10 @@
 namespace App\Models;
 
 use App\Enums\Level;
+use App\Enums\MemberRole;
+use App\Enums\ModuleAccess;
 use App\Models\Concerns\HasOwnVariables;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,8 +21,8 @@ class Student extends Model
     protected $table = 'alumnes';
 
     protected $fillable = [
-        'usuari_id', 'curs_id', 'cicle_id', 'grup_id', 'usuari', 'nom_complet',
-        'alies', 'num_taula', 'x', 'variables', 'es_actiu', 'token_agent',
+        'usuari_id', 'curs_id', 'cicle_id', 'grup_id', 'rol', 'usuari', 'nom_complet', 'ordre',
+        'alies', 'variables', 'es_actiu', 'token_agent',
     ];
 
     protected $hidden = [
@@ -30,6 +33,7 @@ class Student extends Model
     {
         return [
             'es_actiu' => 'boolean',
+            'rol' => MemberRole::class,
         ];
     }
 
@@ -76,9 +80,58 @@ class Student extends Model
         return $this->belongsTo(Group::class, 'grup_id');
     }
 
+    /** Mòduls propis: l'alumne hi està matriculat, o el professor l'imparteix. */
     public function modules(): BelongsToMany
     {
-        return $this->belongsToMany(Module::class, 'modul_alumne', 'alumne_id', 'modul_id');
+        return $this->belongsToMany(Module::class, 'modul_alumne', 'alumne_id', 'modul_id')
+            ->withPivotValue('acces', ModuleAccess::Own->value);
+    }
+
+    /** Mòduls aliens: només de lectura. */
+    public function readModules(): BelongsToMany
+    {
+        return $this->belongsToMany(Module::class, 'modul_alumne', 'alumne_id', 'modul_id')
+            ->withPivotValue('acces', ModuleAccess::Read->value);
+    }
+
+    /** Només els alumnes (sense els professors amb entorn): el Leaderboard, l'importador. */
+    public function scopeOnlyStudents(Builder $query): Builder
+    {
+        return $query->where('alumnes.rol', MemberRole::Student->value);
+    }
+
+    public function isStudent(): bool
+    {
+        return $this->rol === MemberRole::Student;
+    }
+
+    /** Té entorn de proves: variables pròpies o agent. Un professor només s'avalua si en té. */
+    public function hasEnvironment(): bool
+    {
+        return filled($this->token_agent) || $this->ownVariables()->exists();
+    }
+
+    /** Un nom d'usuari lliure dins del curs: «jaume», «jaume2»… */
+    public static function freeUsername(int $courseId, string $base): string
+    {
+        $name = $base;
+        for ($n = 2; self::where('curs_id', $courseId)->where('usuari', $name)->exists(); $n++) {
+            $name = "{$base}{$n}";
+        }
+
+        return $name;
+    }
+
+    /** L'ordre amb dues xifres («03»), o «—» si no en té. */
+    public function orderLabel(): string
+    {
+        return $this->ordre === null ? '—' : sprintf('%02d', $this->ordre);
+    }
+
+    /** «03 · Nom complet», o només el nom si no té ordre. */
+    public function label(): string
+    {
+        return $this->ordre === null ? (string) $this->nom_complet : sprintf('%02d · %s', $this->ordre, $this->nom_complet);
     }
 
     public function checkStates(): HasMany
@@ -105,10 +158,10 @@ class Student extends Model
         return $this->token_agent;
     }
 
-    /** Nom que surt al leaderboard públic: l'àlies, o la taula si no en té. */
+    /** Nom que surt al leaderboard públic: l'àlies, o «Alumne NN» si no en té. */
     public function publicName(): string
     {
-        return $this->alies ?? sprintf('Taula %02d', $this->num_taula);
+        return filled($this->alies) ? $this->alies : sprintf('Alumne %02d', $this->ordre ?? $this->id);
     }
 
     /**

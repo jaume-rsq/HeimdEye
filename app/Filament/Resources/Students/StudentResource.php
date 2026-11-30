@@ -22,19 +22,19 @@ class StudentResource extends Resource
 
     protected static ?string $slug = 'alumnes';
 
-    protected static ?string $modelLabel = 'alumne';
+    protected static ?string $modelLabel = 'persona';
 
-    protected static ?string $pluralModelLabel = 'alumnes';
+    protected static ?string $pluralModelLabel = 'persones';
 
     protected static ?string $recordTitleAttribute = 'nom_complet';
 
     protected static string|UnitEnum|null $navigationGroup = 'Inventari';
 
-    protected static ?string $navigationLabel = 'Alumnes';
+    protected static ?string $navigationLabel = 'Persones';
 
     protected static ?int $navigationSort = 2;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
 
     public static function form(Schema $schema): Schema
     {

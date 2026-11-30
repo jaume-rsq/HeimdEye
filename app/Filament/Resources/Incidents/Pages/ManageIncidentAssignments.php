@@ -87,7 +87,7 @@ class ManageIncidentAssignments extends ManageRelatedRecords
                     ->description(fn (IncidentStudent $record) => $record->student?->nom_complet)
                     ->searchable()
                     ->sortable(query: fn (Builder $query, string $direction) => $query->orderBy(
-                        Student::select('num_taula')->whereColumn('alumnes.id', 'incidencies_alumne.alumne_id')->limit(1),
+                        Student::select('ordre')->whereColumn('alumnes.id', 'incidencies_alumne.alumne_id')->limit(1),
                         $direction,
                     )),
                 TextColumn::make('instancia')
@@ -138,8 +138,8 @@ class ManageIncidentAssignments extends ManageRelatedRecords
                 SelectFilter::make('alumne_id')
                     ->label('Alumne')
                     ->options(fn () => Student::whereIn('id', $this->getOwnerRecord()->assignments()->select('alumne_id'))
-                        ->orderBy('num_taula')->get()
-                        ->mapWithKeys(fn (Student $s) => [$s->id => sprintf('%02d · %s', $s->num_taula, $s->nom_complet ?: $s->usuari)]))
+                        ->orderBy('ordre')->get()
+                        ->mapWithKeys(fn (Student $s) => [$s->id => sprintf('%s · %s', $s->orderLabel(), $s->nom_complet ?: $s->usuari)]))
                     ->searchable()
                     ->multiple(),
                 SelectFilter::make('opcio_id')

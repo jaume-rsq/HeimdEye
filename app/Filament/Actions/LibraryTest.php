@@ -40,7 +40,7 @@ final class LibraryTest
             RowPicker::make('alumnes')
                 ->label('Alumnes')
                 ->required()
-                ->headers(['Taula', 'Usuari', 'Nom', 'X'])
+                ->headers(['Ordre', 'Usuari', 'Nom', 'X'])
                 ->rows(fn (Get $get) => self::students($get('context'))),
             self::hostsField($executor),
             $declared === [] ? null : Fieldset::make('Paràmetres')
@@ -97,8 +97,8 @@ final class LibraryTest
     {
         $module = $moduleId ? Module::find($moduleId) : null;
 
-        return $module === null ? [] : $module->students()->where('es_actiu', true)->orderBy('num_taula')->get()
-            ->mapWithKeys(fn (Student $s) => [$s->id => [sprintf('%02d', $s->num_taula), $s->usuari, $s->nom_complet, (string) $s->x]])
+        return $module === null ? [] : $module->students()->where('es_actiu', true)->orderBy('ordre')->get()
+            ->mapWithKeys(fn (Student $s) => [$s->id => [$s->orderLabel(), $s->usuari, $s->nom_complet, ($s->variables['x'] ?? '')]])
             ->all();
     }
 }

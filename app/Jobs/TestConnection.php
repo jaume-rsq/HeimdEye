@@ -47,7 +47,7 @@ class TestConnection implements ShouldQueue
     public function handle(ConnectionTester $tester): void
     {
         $module = Module::findOrFail($this->moduleId);
-        $students = Student::whereKey($this->studentIds)->orderBy('num_taula')->get();
+        $students = Student::whereKey($this->studentIds)->orderBy('ordre')->get();
         $types = $module->visibleHostTypes()->whereIn('id', $this->typeIds)->values();
 
         Cache::put(self::cacheKey($this->key), ['resultats' => $tester->test($module, $students, $types)], now()->addHour());

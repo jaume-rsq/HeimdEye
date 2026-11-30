@@ -74,14 +74,14 @@
                      quedi amb la posició de l'opció d'abans i mostri un altre alumne. --}}
                 <select wire:model.live="alumne" wire:key="alumne-{{ $this->grup }}-{{ $this->modul }}-{{ $student->id }}" aria-label="Alumne" style="min-width: 16rem">
                     @foreach ($this->students as $s)
-                        <option value="{{ $s->id }}" @selected($s->id === $student->id)>{{ sprintf('%02d', $s->num_taula) }} · {{ $s->nom_complet }}{{ $s->es_actiu ? '' : ' (inactiu)' }}</option>
+                        <option value="{{ $s->id }}" @selected($s->id === $student->id)>{{ $s->orderLabel() }} · {{ $s->nom_complet }}{{ $s->es_actiu ? '' : ' (inactiu)' }}</option>
                     @endforeach
                 </select>
                 <button type="button" class="he-btn" wire:click="go(1)" @disabled(! $this->neighbour(1)) title="Alumne següent">→</button>
                 @endunless
                 <div>
                     <strong style="font-size: 1.05rem">{{ $student->nom_complet }}</strong>
-                    <span class="sub">· taula {{ sprintf('%02d', $student->num_taula) }} · {{ $student->usuari }}{{ $student->alies ? ' · àlies «'.$student->alies.'»' : '' }}{{ $student->es_actiu ? '' : ' · inactiu' }}</span>
+                    <span class="sub">· taula {{ $student->orderLabel() }} · {{ $student->usuari }}{{ $student->alies ? ' · àlies «'.$student->alies.'»' : '' }}{{ $student->es_actiu ? '' : ' · inactiu' }}</span>
                 </div>
                 @unless ($readonly)
                     <a class="he-btn" style="margin-left: auto" href="{{ \App\Filament\Resources\Students\StudentResource::getUrl('edit', ['record' => $student->id]) }}">Fitxa</a>

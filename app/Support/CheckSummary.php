@@ -135,13 +135,13 @@ final class CheckSummary
             ->with('checkVersion')->get()->keyBy('alumne_id');
         $runs = $runs->union($skipped);
 
-        return $check->module->students()->where('es_actiu', true)->orderBy('num_taula')->get()
+        return $check->module->students()->where('es_actiu', true)->orderBy('ordre')->get()
             ->map(function ($student) use ($runs, $current, $check, $corrections) {
                 $run = $runs->get($student->id);
 
                 return [
                     'id' => $student->id,
-                    'taula' => sprintf('%02d', $student->num_taula),
+                    'taula' => $student->orderLabel(),
                     'nom' => $student->nom_complet,
                     'estat' => $run?->estat,
                     'versio' => $run?->checkVersion?->versio,

@@ -135,7 +135,7 @@ trait ManagesLevels
         foreach ($this->modulesAt($level) as $module) {
             $built = $grid->build($module);
             $tables = collect($built['rows'])->filter(fn (array $row) => $row['problemes'] > 0)
-                ->map(fn (array $row) => sprintf('%02d', $row['student']->num_taula));
+                ->map(fn (array $row) => $row['student']->orderLabel());
             $hosts = collect($built['globals'])->filter(fn (array $host) => $host['problemes'] !== [])->map(fn (array $h) => $h['tipus']->nom);
             if ($tables->isNotEmpty() || $hosts->isNotEmpty()) {
                 $problems[] = trim($module->codi.': '.$tables->merge($hosts)->implode(', '));

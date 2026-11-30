@@ -4,7 +4,8 @@ namespace App\Filament\Resources\Users;
 
 use App\Enums\Role;
 use App\Filament\Resources\Users\Pages\ManageUsers;
-use App\Models\Module;
+use App\Enums\MemberRole;
+use App\Models\Student;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
@@ -79,15 +80,13 @@ class UserResource extends Resource
                     ->required()
                     ->unique(ignoreRecord: true)
                     ->helperText(config('heimdeye.auth.mode') === 'cloudflare' ? 'El de Google Workspace: és com es reconeix en entrar.' : null),
-                Select::make('rol')
-                    ->options(self::ROLES)
-                    ->default(Role::Teacher->value)
-                    ->required()
-                    ->live()
+                Toggle::make('es_admin')
+                    ->label('Admin global')
+                    ->inline(false)
                     ->disabled(fn (?User $record) => self::isSelf($record))
                     ->helperText(fn (?User $record) => self::isSelf($record)
-                        ? 'No et pots canviar el rol a tu mateix.'
-                        : 'Administrador: tot, inclosos els usuaris. Professor: el panell, sense usuaris. Alumne: no entra al panell.'),
+                        ? 'No et pots treure l\'admin a tu mateix.'
+                        : 'Tota la instal·lació: cursos, usuaris i tot el de cada curs. El rol de professor, alumne o admin d\'un curs és a la seva fitxa (Inventari → Persones).'),
                 Toggle::make('es_actiu')
                     ->label('Actiu')
                     ->default(true)
@@ -102,14 +101,6 @@ class UserResource extends Resource
                     ->dehydrated(fn (?string $state) => filled($state))
                     ->visible(config('heimdeye.auth.mode') !== 'cloudflare')
                     ->helperText(fn (?User $record) => $record ? 'Deixa-ho buit per no canviar-la.' : 'Només per al login local.'),
-                Select::make('modules')
-                    ->label('Mòduls que imparteix')
-                    // Sense moduls.*: el "select distinct" falla a Postgres per la columna json.
-                    ->relationship('modules', 'nom', fn (Builder $query) => $query->select('moduls.id', 'moduls.codi', 'moduls.nom'))
-                    ->getOptionLabelFromRecordUsing(fn (Module $m) => trim("{$m->codi} {$m->nom}"))
-                    ->multiple()
-                    ->preload()
-                    ->visible(fn (Get $get) => ($get('rol') instanceof Role ? $get('rol')->value : $get('rol')) !== Role::Student->value),
             ]);
     }
 
@@ -117,36 +108,40 @@ class UserResource extends Resource
     {
         return $table
             ->defaultSort('nom')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['modules', 'student']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['members.academicYear']))
             ->columns([
                 TextColumn::make('nom')->searchable()->sortable(),
                 TextColumn::make('email')->label('Correu')->searchable()->sortable(),
-                TextColumn::make('rol')
+                IconColumn::make('es_admin')->label('Admin')->boolean()->trueColor('danger')->falseColor('gray'),
+                TextColumn::make('fitxes')
+                    ->label('Fitxes per curs')
                     ->badge()
-                    ->formatStateUsing(fn (Role $state) => self::ROLES[$state->value])
-                    ->color(fn (Role $state) => match ($state) {
-                        Role::Admin => 'danger',
-                        Role::Teacher => 'warning',
-                        Role::Student => 'gray',
-                    }),
-                TextColumn::make('modules.codi')->label('Mòduls')->badge()->placeholder('—'),
-                TextColumn::make('student.num_taula')->label('Taula')->formatStateUsing(fn ($state) => sprintf('%02d', $state))->placeholder('—'),
+                    ->color('gray')
+                    ->state(fn (User $record) => $record->members
+                        ->sortByDesc(fn (Student $m) => $m->academicYear?->data_inici)
+                        ->map(fn (Student $m) => ($m->academicYear?->nom ?? '?').' · '.$m->rol->label())
+                        ->values()->all())
+                    ->placeholder('—'),
                 IconColumn::make('es_actiu')->label('Actiu')->boolean(),
             ])
             ->filters([
-                SelectFilter::make('rol')
-                    ->options(self::ROLES)
-                    ->multiple()
-                    ->default([Role::Admin->value, Role::Teacher->value]),
+                SelectFilter::make('tipus')
+                    ->label('Tipus')
+                    ->options(['admin' => 'Admin global', ...MemberRole::options()])
+                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
+                        null, '' => $query,
+                        'admin' => $query->where('es_admin', true),
+                        default => $query->whereHas('members', fn (Builder $m) => $m->where('rol', $data['value'])),
+                    }),
                 TernaryFilter::make('es_actiu')->label('Actiu'),
             ])
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make()
-                    ->disabled(fn (User $record) => self::isSelf($record) || $record->student !== null)
+                    ->disabled(fn (User $record) => self::isSelf($record) || $record->members->isNotEmpty())
                     ->tooltip(fn (User $record) => match (true) {
                         self::isSelf($record) => 'No et pots esborrar a tu mateix.',
-                        $record->student !== null => 'Té fitxa d\'alumne: desactiva\'l o esborra l\'alumne.',
+                        $record->members->isNotEmpty() => 'Té fitxes en algun curs: desactiva\'l o esborra les fitxes (Inventari → Persones).',
                         default => null,
                     })
                     ->modalDescription('Les execucions i els canvis que va fer es conserven, sense autor. No es pot desfer.'),

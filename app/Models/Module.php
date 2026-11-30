@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\ModuleKind;
+use App\Enums\MemberRole;
+use App\Enums\ModuleAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -56,14 +58,61 @@ class Module extends Model
         return $this->belongsTo(Secret::class, 'secret_acces_id');
     }
 
-    public function teachers(): BelongsToMany
+    /**
+     * Totes les persones del curs relacionades amb el mòdul, amb l'accés al pivot (propi o lectura).
+     */
+    public function members(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'modul_professor', 'modul_id', 'usuari_id');
+        return $this->belongsToMany(Student::class, 'modul_alumne', 'modul_id', 'alumne_id')->withPivot('acces');
     }
 
+    /**
+     * Les persones que s'avaluen al mòdul: els alumnes matriculats i els professors que l'imparteixen
+     * i tenen entorn de proves (variables pròpies o agent). Són les que surten al Seguiment i sobre
+     * les quals s'executen els checks. Al Leaderboard només hi van els alumnes (Student::scopeStudents).
+     */
     public function students(): BelongsToMany
     {
-        return $this->belongsToMany(Student::class, 'modul_alumne', 'modul_id', 'alumne_id');
+        return $this->belongsToMany(Student::class, 'modul_alumne', 'modul_id', 'alumne_id')
+            ->wherePivot('acces', ModuleAccess::Own->value)
+            ->where(fn (Builder $q) => $q->where('alumnes.rol', MemberRole::Student->value)
+                ->orWhereNotNull('alumnes.token_agent')
+                ->orWhereExists(fn ($v) => $v->selectRaw('1')->from('variables')->whereColumn('variables.alumne_id', 'alumnes.id')));
+    }
+
+    /** Professors (i admins del curs) que imparteixen el mòdul. */
+    public function teachers(): Builder
+    {
+        return User::query()->whereIn('usuaris.id', Student::query()
+            ->select('alumnes.usuari_id')
+            ->whereIn('alumnes.rol', [MemberRole::Teacher->value, MemberRole::CourseAdmin->value])
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('modul_alumne')
+                ->whereColumn('modul_alumne.alumne_id', 'alumnes.id')
+                ->where('modul_alumne.modul_id', $this->id)
+                ->where('modul_alumne.acces', ModuleAccess::Own->value)));
+    }
+
+    /**
+     * Fa professor del mòdul l'usuari: li crea (o reaprofita) la fitxa del curs i hi afegeix el mòdul
+     * com a propi. Una fitxa d'alumne del mateix curs no es toca.
+     */
+    public function addTeacher(User $user, MemberRole $role = MemberRole::Teacher): Student
+    {
+        $member = Student::firstOrNew(['usuari_id' => $user->id, 'curs_id' => $this->curs_id]);
+        if (! $member->exists) {
+            $member->fill([
+                'cicle_id' => $this->cicle_id,
+                'rol' => $role,
+                'usuari' => Student::freeUsername($this->curs_id, strtolower((string) strstr($user->email, '@', true)) ?: 'professor'),
+                'nom_complet' => $user->nom,
+                'es_actiu' => true,
+            ])->save();
+        } elseif ($member->rol === MemberRole::Student) {
+            return $member;
+        }
+        $member->modules()->syncWithoutDetaching([$this->id]);
+
+        return $member;
     }
 
     /** Mòduls amb algun alumne del grup matriculat (sense grup, tots). */

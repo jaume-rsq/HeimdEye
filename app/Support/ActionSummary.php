@@ -89,13 +89,13 @@ final class ActionSummary
             ->selectRaw('max(id)');
         $runs = $action->runs()->whereIn('id', $latest)->with('version')->get()->keyBy('alumne_id');
 
-        return $action->module->students()->where('es_actiu', true)->orderBy('num_taula')->get()
+        return $action->module->students()->where('es_actiu', true)->orderBy('ordre')->get()
             ->map(function ($student) use ($runs, $current) {
                 $run = $runs->get($student->id);
 
                 return [
                     'id' => $student->id,
-                    'taula' => sprintf('%02d', $student->num_taula),
+                    'taula' => $student->orderLabel(),
                     'nom' => $student->nom_complet,
                     'estat' => $run?->estat,
                     'versio' => $run?->version?->versio,

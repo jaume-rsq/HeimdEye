@@ -43,7 +43,7 @@ class CheckRunsTable
                     ->tooltip(fn ($record) => ($executor = $record->checkVersion?->effectiveExecutor()) ? "Executor: {$executor->value}" : null),
                 TextColumn::make('student.nom_complet')
                     ->label('Alumne')
-                    ->formatStateUsing(fn (CheckRun $record) => sprintf('%02d · %s', $record->student->num_taula, $record->student->nom_complet))
+                    ->formatStateUsing(fn (CheckRun $record) => $record->student->label())
                     ->searchable(['nom_complet', 'usuari']),
                 TextColumn::make('data_execucio')
                     ->label('Data')

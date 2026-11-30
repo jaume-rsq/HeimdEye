@@ -60,14 +60,16 @@ class TutorialSeeder extends Seeder
             [4, 'linus', 'Linus Torvalds'],
         ])->map(fn (array $s) => Student::updateOrCreate(
             ['curs_id' => $year->id, 'usuari' => $s[1]],
-            ['cicle_id' => $cycle->id, 'grup_id' => $group->id, 'nom_complet' => $s[2], 'alies' => strtok($s[2], ' '), 'num_taula' => $s[0], 'x' => $s[0], 'es_actiu' => true],
+            ['cicle_id' => $cycle->id, 'grup_id' => $group->id, 'nom_complet' => $s[2], 'alies' => strtok($s[2], ' '), 'rol' => 'alumne', 'ordre' => $s[0], 'es_actiu' => true],
         ));
+        // La X és una variable de la persona.
+        $students->each(fn (Student $st) => $st->ownVariables()->updateOrCreate(['clau' => 'x'], ['nivell' => Level::Student, 'valor' => (string) $st->ordre]));
 
         $checks = $this->module($year, $cycle, $access, 'TUT1', 'Primers passos amb els checks', 1);
         $actions = $this->module($year, $cycle, $access, 'TUT2', 'Accions: configurar els equips dels alumnes', 2);
         foreach ([$checks, $actions] as $module) {
             $module->students()->syncWithoutDetaching($students->pluck('id'));
-            $module->teachers()->syncWithoutDetaching(User::where('rol', 'admin')->pluck('id'));
+            User::where('es_admin', true)->get()->each(fn (User $u) => $module->addTeacher($u));
         }
 
         $this->checksModule($checks);

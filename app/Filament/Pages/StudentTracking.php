@@ -247,7 +247,7 @@ class StudentTracking extends Page
         /** @var User $user */
         $user = Auth::user();
         $current = AcademicYear::where('es_actual', true)->value('id');
-        $query = ($user->isAdmin() ? Module::query() : $user->modules())->regular();
+        $query = ($user->isAdmin() ? Module::query() : $user->visibleModules())->regular();
 
         return $query->with('academicYear')->get()
             ->sortBy(fn (Module $m) => [$m->curs_id === $current ? 0 : 1, $m->codi, $m->nom])
@@ -274,11 +274,11 @@ class StudentTracking extends Page
             return collect();
         }
 
-        return Student::query()
-            ->whereHas('modules', fn ($q) => $q->whereKey($this->modul))
+        // Els avaluats del mòdul: alumnes, i professors amb entorn (variables o agent).
+        return Module::find($this->modul)?->students()
             ->when($this->grup, fn ($q) => $q->where('grup_id', $this->grup))
-            ->orderByDesc('es_actiu')->orderBy('num_taula')->orderBy('nom_complet')
-            ->get();
+            ->orderByDesc('es_actiu')->orderBy('ordre')->orderBy('nom_complet')
+            ->get() ?? collect();
     }
 
     #[Computed]
