@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Users;
 use App\Enums\MemberRole;
 use App\Enums\Role;
 use App\Filament\Resources\Users\Pages\ManageUsers;
+use App\Models\AcademicYear;
 use App\Models\Student;
 use App\Models\User;
 use BackedEnum;
@@ -110,19 +111,34 @@ class UserResource extends Resource
             ->columns([
                 TextColumn::make('nom')->searchable()->sortable(),
                 TextColumn::make('email')->label('Correu')->searchable()->sortable(),
-                IconColumn::make('es_admin')->label('Admin')->boolean()->trueColor('danger')->falseColor('gray'),
-                TextColumn::make('fitxes')
-                    ->label('Fitxes per curs')
+                IconColumn::make('es_admin')
+                    ->label('Admin global')
+                    ->icon(fn (bool $state) => $state ? Heroicon::OutlinedShieldCheck : null)
+                    ->color('danger')
+                    ->tooltip(fn (bool $state) => $state ? 'Admin de tota la instal·lació' : null),
+                TextColumn::make('rols')
+                    ->label('Rols per curs')
                     ->badge()
-                    ->color('gray')
+                    ->listWithLineBreaks()
                     ->state(fn (User $record) => $record->members
                         ->sortByDesc(fn (Student $m) => $m->academicYear?->data_inici)
                         ->map(fn (Student $m) => ($m->academicYear?->nom ?? '?').' · '.$m->rol->label())
                         ->values()->all())
+                    // Admin del curs en taronja (l'admin global és l'escut vermell), professor en blau.
+                    ->color(fn (string $state) => match (true) {
+                        str_ends_with($state, MemberRole::CourseAdmin->label()) => 'warning',
+                        str_ends_with($state, MemberRole::Teacher->label()) => 'info',
+                        default => 'gray',
+                    })
                     ->placeholder('—'),
                 IconColumn::make('es_actiu')->label('Actiu')->boolean(),
             ])
             ->filters([
+                SelectFilter::make('curs')
+                    ->label('Curs')
+                    ->options(fn () => AcademicYear::regular()->orderByDesc('data_inici')->pluck('nom', 'id'))
+                    ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null,
+                        fn (Builder $q, $id) => $q->whereHas('members', fn (Builder $m) => $m->where('curs_id', $id)))),
                 SelectFilter::make('tipus')
                     ->label('Tipus')
                     ->multiple()

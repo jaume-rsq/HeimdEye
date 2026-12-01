@@ -2,7 +2,7 @@
 titol: Executors i exemples
 ordre: 14
 per: [professors]
-actualitzat: 2026-11-28
+actualitzat: 2026-12-01
 ---
 
 # Executors i exemples
@@ -20,7 +20,7 @@ Totes tres reben les mateixes dades de l'alumne:
 
 | Què | bash (`local`, `ssh`) | Ansible |
 | --- | --- | --- |
-| Variables de l'alumne | `$HE_IP_ROUTER`, `$HE_NUM_TAULA`, `$HE_USUARI`... (en majúscules) | `{{ ip_router }}`, `{{ num_taula }}`... |
+| Variables de l'alumne | `$HE_IP_ROUTER`, `$HE_ORDRE`, `$HE_USUARI`... (en majúscules) | `{{ ip_router }}`, `{{ ordre }}`... |
 | Paràmetres | `$HE_PARAM_NOM` | `{{ NOM }}` |
 | Secrets | `$HE_SECRET_NOM...` (vegeu [Accés i secrets](?doc=acces-i-secrets)) | `{{ nom }}`, `{{ nom.user }}`... |
 

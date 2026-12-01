@@ -270,7 +270,7 @@ class CheckPanelTest extends TestCase
 
     public function test_verify_now_records_like_the_nightly_run(): void
     {
-        $check = $this->check('echo "taula $HE_NUM_TAULA"');
+        $check = $this->check('echo "taula $HE_ORDRE"');
         $student = $this->students()->first();
 
         $batch = app(CheckRunner::class)->launch($check, collect([$student]), $this->teacher);

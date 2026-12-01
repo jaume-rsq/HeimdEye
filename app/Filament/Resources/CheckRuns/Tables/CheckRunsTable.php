@@ -74,7 +74,7 @@ class CheckRunsTable
                     fn (Builder $q, int $id) => $q->whereHas('check.task.block.module', fn (Builder $m) => $m->where('curs_id', $id)),
                     children: ['grup', 'modul', 'alumne_id'])
                     ->visible($check === null),
-                ScopeFilters::group('grup', 'curs', fn (Builder $q, int $id) => $q->whereHas('student', fn (Builder $s) => $s->where('grup_id', $id)),
+                ScopeFilters::group('grup', 'curs', fn (Builder $q, int $id) => $q->whereHas('student', fn (Builder $s) => $s->inGroup((int) $id)),
                     children: $check === null ? ['modul', 'alumne_id'] : ['alumne_id']),
                 ScopeFilters::module('modul', 'curs',
                     fn (Builder $q, int $id) => $q->whereHas('check.task.block', fn (Builder $b) => $b->where('modul_id', $id)),

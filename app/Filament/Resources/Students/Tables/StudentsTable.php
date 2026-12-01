@@ -9,6 +9,7 @@ use App\Models\Student;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -29,7 +30,7 @@ class StudentsTable
     {
         return $table
             ->defaultSort('ordre')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('group'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('groups'))
             ->columns([
                 TextColumn::make('ordre')->label('Ordre')->formatStateUsing(fn ($state) => sprintf('%02d', $state))->placeholder('—')->sortable(),
                 TextColumn::make('rol')->label('Rol')->badge()
@@ -42,7 +43,7 @@ class StudentsTable
                 TextColumn::make('usuari')->searchable()->sortable(),
                 TextColumn::make('nom_complet')->label('Nom')->searchable()->sortable()->grow()->wrap(),
                 TextColumn::make('alies')->label('Àlies')->placeholder('—'),
-                TextColumn::make('group.codi')->label('Grup')->placeholder('—')->sortable(),
+                TextColumn::make('groups.codi')->label('Grups')->badge()->color('gray')->placeholder('—'),
                 TextColumn::make('modules.codi')->label('Mòduls propis')->badge(),
                 TextColumn::make('readModules.codi')->label('Aliens')->badge()->color('gray')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('own_variables_count')
@@ -58,7 +59,7 @@ class StudentsTable
                 // Sense relationship(): Filament hi fa un "select distinct moduls.*" i Postgres no
                 // sap comparar la columna json "combina".
                 ScopeFilters::course('curs_id', fn (Builder $q, int $id) => $q->where('curs_id', $id), children: ['grup_id', 'modul']),
-                ScopeFilters::group('grup_id', 'curs_id', fn (Builder $q, int $id) => $q->where('grup_id', $id), children: ['modul']),
+                ScopeFilters::group('grup_id', 'curs_id', fn (Builder $q, int $id) => $q->inGroup($id), children: ['modul']),
                 ScopeFilters::module('modul', 'curs_id', fn (Builder $q, int $id) => $q->whereHas('modules', fn (Builder $m) => $m->whereKey($id)), group: 'grup_id'),
                 SelectFilter::make('rol')->label('Rol')->options(MemberRole::options()),
                 TernaryFilter::make('es_actiu')->label('Actiu')->default(true),
@@ -75,16 +76,25 @@ class StudentsTable
                     ->action(fn (Collection $records) => Student::whereKey($records->modelKeys())->update(['es_actiu' => false]))
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('grup')
-                    ->label('Posar al grup')
+                    ->label('Grups')
                     ->icon(Heroicon::OutlinedUserGroup)
+                    ->modalHeading('Afegir o treure d\'un grup')
                     ->schema([
                         Select::make('grup_id')
                             ->label('Grup')
                             ->options(fn () => Group::with('academicYear')->orderBy('codi')->get()->mapWithKeys(fn (Group $g) => [$g->id => "{$g->label()} ({$g->academicYear->nom})"]))
-                            ->placeholder('Cap (treure del grup)'),
+                            ->required(),
+                        Radio::make('accio')
+                            ->hiddenLabel()
+                            ->options(['afegir' => 'Afegir al grup', 'treure' => 'Treure del grup'])
+                            ->default('afegir')
+                            ->inline()
+                            ->required(),
                     ])
                     ->action(function (Collection $records, array $data) {
-                        Student::whereKey($records->modelKeys())->update(['grup_id' => $data['grup_id'] ?: null]);
+                        $records->each(fn (Student $s) => $data['accio'] === 'treure'
+                            ? $s->groups()->detach($data['grup_id'])
+                            : $s->groups()->syncWithoutDetaching([$data['grup_id']]));
                         Notification::make()->success()->title($records->count().' '.($records->count() === 1 ? 'persona canviada' : 'persones canviades').' de grup')->send();
                     })
                     ->deselectRecordsAfterCompletion(),

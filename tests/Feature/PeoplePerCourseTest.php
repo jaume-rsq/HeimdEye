@@ -77,14 +77,25 @@ class PeoplePerCourseTest extends TestCase
         $this->assertSame(['xarxa_aula' => '198.51.100.16/28', 'nom_alum' => 'alum03', 'x' => '23'], $legacy['variables']);
     }
 
-    public function test_order_is_a_template_variable_with_its_old_name(): void
+    public function test_order_is_a_template_variable(): void
     {
         $student = $this->module->students()->orderBy('ordre')->firstOrFail();
         $vars = app(VariableResolver::class)->resolve($student, $this->module);
 
         $this->assertSame(sprintf('%02d', $student->ordre), $vars['ordre']);
-        $this->assertSame($vars['ordre'], $vars['num_taula']);
+        $this->assertArrayNotHasKey('num_taula', $vars);
         $this->assertSame((string) (20 + $student->ordre), $vars['x']);
+    }
+
+    public function test_the_old_num_taula_name_is_rewritten_to_ordre(): void
+    {
+        $migration = require database_path('migrations/2026_12_01_000002_rename_num_taula_to_ordre.php');
+
+        $this->assertSame('srv{{ordre}} $HE_ORDRE {{ ordre }} nom_taula', $migration::rename('srv{{num_taula}} $HE_NUM_TAULA {{ num_taula }} nom_taula'));
+
+        $type = $this->module->hostTypes()->create(['nom' => 'vell', 'grup_ansible' => 'vells', 'nom_host' => 'vell{{num_taula}}', 'adreca' => '127.0.0.1', 'posicio' => 9]);
+        $migration->up();
+        $this->assertSame('vell{{ordre}}', $type->fresh()->nom_host);
     }
 
     public function test_a_teacher_is_evaluated_only_with_an_environment_and_never_on_the_leaderboard(): void

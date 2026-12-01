@@ -2,7 +2,7 @@
     @include('filament.partials.inventory-styles')
     @php
         $grid = $this->grid;
-        $hidden = ['usuari', 'nom_complet', 'ordre', 'num_taula'];
+        $hidden = ['usuari', 'nom_complet', 'ordre'];
         // Columnes de variables, agrupades per prefix: [nom, etiqueta del grup si és la primera del grup].
         $columns = [];
         foreach ($grid['groups'] ?? [] as $label => $names) {

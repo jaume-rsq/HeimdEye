@@ -101,11 +101,12 @@ class ScopeFiltersCoherenceTest extends TestCase
 
     public function test_with_a_group_the_module_and_student_options_are_those_of_the_group(): void
     {
-        $student = $this->module->students()->whereNotNull('grup_id')->firstOrFail();
-        $outsider = $this->module->students()->where('grup_id', '!=', $student->grup_id)->first();
+        $student = $this->module->students()->has('groups')->firstOrFail();
+        $groupId = $student->groups()->value('grups.id');
+        $outsider = $this->module->students()->whereDoesntHave('groups', fn ($g) => $g->whereKey($groupId))->first();
 
         $list = Livewire::test(ListCheckRuns::class)
-            ->set('tableDeferredFilters.grup.value', (string) $student->grup_id);
+            ->set('tableDeferredFilters.grup.value', (string) $groupId);
         $table = $list->instance()->getTable();
 
         $this->assertArrayHasKey($this->module->id, $table->getFilter('modul')->getOptions());

@@ -49,7 +49,7 @@ class RunnerTest extends TestCase
         Module::where('codi', '9991')->sole()->hostTypes()->create([
             'nom' => $name,
             'grup_ansible' => "{$name}s",
-            'nom_host' => "{$name}{{num_taula}}",
+            'nom_host' => "{$name}{{ordre}}",
             'adreca' => '127.0.0.1',
             'variables_connexio' => ['ansible_port' => 1],
         ]);

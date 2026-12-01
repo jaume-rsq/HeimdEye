@@ -60,7 +60,7 @@ class TutorialSeeder extends Seeder
             [4, 'linus', 'Linus Torvalds'],
         ])->map(fn (array $s) => Student::updateOrCreate(
             ['curs_id' => $year->id, 'usuari' => $s[1]],
-            ['cicle_id' => $cycle->id, 'grup_id' => $group->id, 'nom_complet' => $s[2], 'alies' => strtok($s[2], ' '), 'rol' => 'alumne', 'ordre' => $s[0], 'es_actiu' => true],
+            ['cicle_id' => $cycle->id, 'nom_complet' => $s[2], 'alies' => strtok($s[2], ' '), 'rol' => 'alumne', 'ordre' => $s[0], 'es_actiu' => true],
         ));
         // La X és una variable de la persona.
         $students->each(fn (Student $st) => $st->ownVariables()->updateOrCreate(['clau' => 'x'], ['nivell' => Level::Student, 'valor' => (string) $st->ordre]));
@@ -90,11 +90,11 @@ class TutorialSeeder extends Seeder
         );
         $module->variables()->updateOrCreate(
             ['nivell' => Level::Module, 'clau' => 'ip_servidor'],
-            ['valor' => 'alumne{{num_taula}}'],
+            ['valor' => 'alumne{{ordre}}'],
         );
         $module->hostTypes()->updateOrCreate(
             ['nom' => 'servidor'],
-            ['grup_ansible' => 'servidor', 'nom_host' => 'servidor{{num_taula}}', 'adreca' => '{{ip_servidor}}', 'posicio' => 1],
+            ['grup_ansible' => 'servidor', 'nom_host' => 'servidor{{ordre}}', 'adreca' => '{{ip_servidor}}', 'posicio' => 1],
         );
 
         return $module;
@@ -121,7 +121,7 @@ class TutorialSeeder extends Seeder
                 'descripcio' => 'HeimdEye fa ping al servidor de l\'alumne.',
                 'info' => $this->info(
                     'veure el check més senzill: un script de bash que s\'executa al servidor HeimdEye (executor **local**) i passa si acaba amb codi 0.',
-                    'cada alumne té les seves variables, que arriben a l\'script com a `HE_<VARIABLE>`. Aquí `HE_IP_SERVIDOR` és la variable de mòdul `ip_servidor = alumne{{num_taula}}`, i per a l\'Ada val `alumne01`. La línia `HEIMDEYE_MSG:` és el missatge que veuen el professor i l\'alumne.',
+                    'cada alumne té les seves variables, que arriben a l\'script com a `HE_<VARIABLE>`. Aquí `HE_IP_SERVIDOR` és la variable de mòdul `ip_servidor = alumne{{ordre}}`, i per a l\'Ada val `alumne01`. La línia `HEIMDEYE_MSG:` és el missatge que veuen el professor i l\'alumne.',
                 ),
                 'codi' => <<<'SH'
                     ping -c1 -W2 "$HE_IP_SERVIDOR" >/dev/null || { echo "HEIMDEYE_MSG: $HE_IP_SERVIDOR no respon"; exit 1; }

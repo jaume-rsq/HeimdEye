@@ -111,8 +111,8 @@ class InventoryOverview extends Page
         }
         // Un alumne a l'enllaç porta el seu grup.
         $linkedStudent = $this->alumne ? Student::find($this->alumne) : null;
-        if ($linkedStudent?->grup_id && $this->groups()->has($linkedStudent->grup_id)) {
-            $this->grup = $linkedStudent->grup_id;
+        if ($linkedStudent && ($group = $linkedStudent->groups->first(fn ($g) => $this->groups()->has($g->id)))) {
+            $this->grup = $group->id;
         }
         $this->ensureGroup();
         if ($this->modul !== 0 && ($this->modul === null || ! $this->modules()->has($this->modul))) {
@@ -201,7 +201,7 @@ class InventoryOverview extends Page
     {
         $grid = $this->module ? app(InventoryGrid::class)->build($this->module) : null;
         if ($grid && $this->grup) {
-            $grid['rows'] = array_values(array_filter($grid['rows'], fn (array $row) => $row['student']->grup_id === $this->grup));
+            $grid['rows'] = array_values(array_filter($grid['rows'], fn (array $row) => $row['student']->groups->contains('id', $this->grup)));
         }
 
         return $grid;
@@ -222,7 +222,7 @@ class InventoryOverview extends Page
             ->when($typeId, fn ($types) => $types->where('id', $typeId), fn ($types) => $types->reject->isUnique())
             ->values();
         $students = $module->students()->where('es_actiu', true)
-            ->when($this->grup, fn ($q) => $q->where('grup_id', $this->grup))
+            ->when($this->grup, fn ($q) => $q->inGroup($this->grup))
             ->when($studentId, fn ($q) => $q->whereKey($studentId))
             ->orderBy('ordre')
             ->get();

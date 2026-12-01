@@ -21,7 +21,7 @@ class Student extends Model
     protected $table = 'alumnes';
 
     protected $fillable = [
-        'usuari_id', 'curs_id', 'cicle_id', 'grup_id', 'rol', 'usuari', 'nom_complet', 'ordre',
+        'usuari_id', 'curs_id', 'cicle_id', 'rol', 'usuari', 'nom_complet', 'ordre',
         'alies', 'variables', 'es_actiu', 'token_agent',
     ];
 
@@ -75,9 +75,15 @@ class Student extends Model
         return $this->belongsTo(Cycle::class, 'cicle_id');
     }
 
-    public function group(): BelongsTo
+    /** Grups-classe del curs (pot ser més d'un, p. ex. un repetidor amb mòduls de 1r i de 2n). */
+    public function groups(): BelongsToMany
     {
-        return $this->belongsTo(Group::class, 'grup_id');
+        return $this->belongsToMany(Group::class, 'grup_alumne', 'alumne_id', 'grup_id');
+    }
+
+    public function scopeInGroup(Builder $query, int $groupId): Builder
+    {
+        return $query->whereHas('groups', fn (Builder $g) => $g->whereKey($groupId));
     }
 
     /** Mòduls propis: l'alumne hi està matriculat, o el professor l'imparteix. */

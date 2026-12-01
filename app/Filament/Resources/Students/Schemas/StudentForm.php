@@ -39,7 +39,7 @@ class StudentForm
                         TextInput::make('usuari')->required()->maxLength(255),
                         TextInput::make('nom_complet')->label('Nom complet')->required()->maxLength(255),
                         TextInput::make('ordre')->label('Ordre')->numeric()->minValue(0)
-                            ->helperText('Ordena les llistes («03 · Nom»). A les plantilles, {{ ordre }} (o {{ num_taula }}).'),
+                            ->helperText('Ordena les llistes («03 · Nom»). A les plantilles, {{ ordre }} (amb dues xifres: 03).'),
                         TextInput::make('alies')->label('Àlies')->helperText('Nom al leaderboard públic.')->maxLength(255),
                         Toggle::make('es_actiu')->label('Actiu')->default(true)->inline(false),
                         Select::make('usuari_id')
@@ -56,13 +56,16 @@ class StudentForm
                             ->default(fn () => AcademicYear::where('es_actual', true)->value('id'))
                             ->required()
                             ->live()
-                            ->afterStateUpdated(fn (Set $set) => $set('grup_id', null)),
+                            ->afterStateUpdated(fn (Set $set) => $set('groups', [])),
                         Select::make('cicle_id')->label('Cicle')->relationship('cycle', 'codi')->required(),
-                        Select::make('grup_id')
-                            ->label('Grup')
-                            ->options(fn (Get $get) => Group::where('curs_id', $get('curs_id'))->orderBy('codi')->get()->mapWithKeys(fn (Group $g) => [$g->id => $g->label()]))
+                        Select::make('groups')
+                            ->label('Grups')
+                            ->relationship('groups', 'codi', modifyQueryUsing: fn (Builder $query, Get $get) => $query->where('curs_id', $get('curs_id'))->orderBy('codi'))
+                            ->getOptionLabelFromRecordUsing(fn (Group $g) => $g->label())
+                            ->multiple()
+                            ->preload()
                             ->placeholder('Cap')
-                            ->helperText('Grup-classe del curs (Administració → Grups).'),
+                            ->helperText('Grups-classe del curs (Administració → Grups). Un repetidor amb mòduls de 1r i de 2n pot ser a tots dos.'),
                         Select::make('modules')->label('Mòduls propis')
                             // Només id i nom: amb moduls.* el "select distinct" falla a Postgres per la columna json.
                             ->relationship('modules', 'nom', fn (Builder $query) => $query->select('moduls.id', 'moduls.nom'))

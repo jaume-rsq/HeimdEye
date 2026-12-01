@@ -107,7 +107,7 @@ class InventoryGrid
     ];
 
     /** Camps fixos de l'alumne, que sempre surten primer. */
-    private const FIELDS = ['usuari', 'nom_complet', 'ordre', 'num_taula', 'x', 'email'];
+    private const FIELDS = ['usuari', 'nom_complet', 'ordre', 'x', 'email'];
 
     /**
      * Agrupa els noms de variable per prefix (xarxa_, ip_, nom_, num_), ordenats dins de cada grup.

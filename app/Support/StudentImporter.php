@@ -235,9 +235,9 @@ class StudentImporter
                 Student::whereKey(array_map(fn (Student $s) => $s->id, $plan['absents']))->update(['es_actiu' => false]);
             }
 
-            // Amb un grup, tots els de la llista (també els que no canvien) hi passen.
+            // Amb un grup, tots els de la llista (també els que no canvien) s'hi afegeixen (sense treure'ls dels altres).
             if ($groupId) {
-                Student::whereKey(array_unique($listed))->update(['grup_id' => $groupId]);
+                Student::whereKey(array_unique($listed))->get()->each(fn (Student $s) => $s->groups()->syncWithoutDetaching([$groupId]));
             }
         });
 

@@ -131,7 +131,7 @@ class ScopeFilters
                 $moduleId = $fixedModuleId ?? self::value($livewire, $module);
 
                 return Student::where('es_actiu', true)
-                    ->when($groupId, fn (Builder $q) => $q->where('grup_id', $groupId))
+                    ->when($groupId, fn (Builder $q) => $q->inGroup($groupId))
                     ->when(! $groupId && ! $moduleId && $year, fn (Builder $q) => $q->where('curs_id', $year))
                     ->when($moduleId, fn (Builder $q) => $q->whereHas('modules', fn (Builder $m) => $m->whereKey($moduleId)))
                     ->orderBy('ordre')->get()

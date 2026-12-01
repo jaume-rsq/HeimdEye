@@ -2,13 +2,22 @@
 titol: Novetats
 ordre: 0
 per: [professors]
-actualitzat: 2026-11-30
+actualitzat: 2026-12-01
 ---
 
 # Novetats
 
 Darrers canvis de HeimdEye, el més nou primer. Les pàgines d'ajuda que han
 canviat les darreres dues setmanes surten marcades amb **nou** al menú de l'esquerra.
+
+## 01/12/2026
+
+- **Grups múltiples**: una persona pot ser de més d'un grup-classe del seu curs (un repetidor amb
+  mòduls de 1r i de 2n). A la llista de Persones, l'acció **Grups** afegeix o treu d'un grup.
+- **`num_taula` passa a ser `ordre`** a tot arreu: plantilles (`{{ ordre }}`), codi dels checks i
+  accions (`$HE_ORDRE`), equips i variables. Els que ja hi havia s'han reescrit sols.
+- **Usuaris**: filtre per curs, columna **Rols per curs** (una línia per curs) i l'admin global
+  marcat amb un escut vermell.
 
 ## 30/11/2026
 
@@ -17,7 +26,7 @@ canviat les darreres dues setmanes surten marcades amb **nou** al menú de l'esq
   i els aliens (només lectura). L'admin global és una marca de l'usuari. Vegeu
   [Inventari](?doc=inventari).
 - **Ordre** substitueix la taula: ordena les llistes i a les plantilles és `{{ ordre }}`
-  (`{{ num_taula }}` continua funcionant). La **X** passa a ser una variable de la persona.
+  (vegeu 01/12). La **X** passa a ser una variable de la persona.
 - Un professor amb entorn de proves (variables o agent) surt al Seguiment dels seus mòduls, però
   mai al leaderboard.
 - **Copiar professors** d'un curs a un altre, i l'importador accepta columnes lliures (cada una

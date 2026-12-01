@@ -180,7 +180,7 @@ Totes les variables són a la taula `variables`, amb un nivell (`nivell`): `glob
 (darrera), `{{ ip_pve | octet(4) }}`.
 
 Prioritat, de menys a més: global, curs, mòdul, camps de l'alumne (`usuari`, `nom_complet`,
-`num_taula`, `x`, `email`) i variables pròpies de l'alumne (nivell `alumne`). Una variable
+`ordre`, `x`, `email`) i variables pròpies de l'alumne (nivell `alumne`). Una variable
 pròpia amb el mateix nom que una de mòdul és la manera de fer una excepció per a un alumne.
 
 Les variables d'un tipus d'equip (`ansible_connection`, `ansible_port`...) no entren en aquesta
@@ -205,18 +205,19 @@ Els noms de taules i camps són en català (sense accents); les classes PHP es m
 - `moduls`: oficial o lliure (`combina` llista els mòduls oficials que agrupa), amb l'accés
   per defecte als equips (`secret_acces_id`). Les variables són a `variables` (vegeu «Variables»)
   i els secrets a `secrets` (vegeu «Equips, inventari Ansible i secrets»).
-- `grups`: grups-classe d'un curs (codi únic per curs, cicle opcional). Un alumne és d'un grup
-  (`alumnes.grup_id`, opcional) i es matricula als mòduls que calgui. Un grup amb alumnes no es
+- `grups`: grups-classe d'un curs (codi únic per curs, cicle opcional). Una fitxa pot ser de
+  més d'un grup del seu curs (`grup_alumne`; p. ex. un repetidor amb mòduls de 1r i de 2n) i es
+  matricula als mòduls que calgui. Un grup amb alumnes no es
   pot esborrar; esborrar el curs esborra els seus grups.
 - `usuaris` és la persona (el correu amb què entra); `es_admin` = admin de tota la instal·lació.
 - `alumnes` són les **fitxes per curs** (a la interfície, «Persones»), de professors i alumnes:
   `rol` (`alumne`, `professor` o `admin` del curs), `ordre` (ordena les llistes; a les plantilles
-  `{{ ordre }}` i `{{ num_taula }}`), grup, àlies, token de l'agent. Únic (usuari, curs). La resta
+  `{{ ordre }}`, al codi `$HE_ORDRE`), àlies, token de l'agent. Únic (usuari, curs). La resta
   de dades (la X, la xarxa…) són variables pròpies (`variables` amb nivell `alumne`).
 - `modul_alumne` relaciona fitxes i mòduls amb `acces`: `propi` (matriculat / l'imparteix) o
   `lectura` (mòdul alien). Un professor s'avalua (checks, Seguiment, mai leaderboard) només si té
   entorn: variables pròpies o agent.
-- `usuaris.rol`, `alumnes.num_taula`, `alumnes.x` i `modul_professor` queden de l'esquema anterior
+- `usuaris.rol`, `alumnes.num_taula`, `alumnes.x`, `alumnes.grup_id` i `modul_professor` queden de l'esquema anterior
   fins a la neteja; ja no decideixen res, llevat que el rol antic de professor encara dona accés
   al panell.
 - `checks`: tipus obligatori/opcional, punts, `es_actiu` (null = segueix `actiu_des`/`actiu_fins`),
@@ -251,7 +252,7 @@ sempre se sap quin codi exacte va córrer.
   l'historial en gris, però l'estat de l'alumne, les dates d'assoliment i els punts no canvien, i
   no compta com a darrera execució a les graelles ni als filtres.
 - **Variables de l'alumne:** arriben com a entorn `HE_<NOM>` en majúscules: `HE_X`,
-  `HE_NUM_TAULA`, `HE_USUARI`, `HE_IP_PVE`, `HE_IP_ROUTER`... Són totes les variables de
+  `HE_ORDRE`, `HE_USUARI`, `HE_IP_PVE`, `HE_IP_ROUTER`... Són totes les variables de
   l'alumne (vegeu «Variables» i `App\Support\VariableResolver`). A Ansible són variables de
   grup de l'alumne (`{{ ip_pve }}`, `{{ nom_taula }}`...).
 - **Paràmetres:** `HE_PARAM_<NOM>` a `local` i `ssh`; a Ansible, una variable amb el seu nom.
@@ -501,9 +502,9 @@ també poden ser playbooks (`executor = ansible`).
   panell; els crea l'importador). Amb `HEIMDEYE_AUTH=cloudflare` l'usuari es reconeix pel correu de
   Google Workspace i no hi ha contrasenya. Ningú es pot canviar el rol, desactivar-se ni esborrar-se
   a si mateix; un usuari amb fitxa d'alumne no s'esborra des d'aquí.
-- **Grups** (`/admin/grups`): grups-classe de cada curs. Els alumnes s'hi posen des de la fitxa,
-  amb l'acció en bloc **Posar al grup** de la llista d'alumnes o en importar la llista (es tria el
-  grup al costat del mòdul).
+- **Grups** (`/admin/grups`): grups-classe de cada curs. Una persona pot ser de més d'un grup del seu
+  curs. S'hi posen des de la fitxa, amb l'acció en bloc **Grups** de la llista de Persones (afegir
+  o treure) o en importar la llista (es tria el grup al costat del mòdul; s'hi afegeixen).
 - **Cursos** (`/admin/cursos`) i **Cicles** (`/admin/cicles`). Només hi ha un curs actual: marcar-ne
   un desmarca l'anterior. Un curs o un cicle amb mòduls o alumnes no es pot esborrar.
 - **Mòduls i blocs** (`/admin/moduls-i-blocs`): dades del mòdul, professors, i els seus blocs amb
@@ -669,7 +670,7 @@ Menú Accions → Llista d'accions (`/admin/accions`):
   en estat `error` i l'excepció va al log de Laravel.
 - Si hi ha feines a la cua que cap worker no processa, el panell ho avisa a dalt de tot.
 - En llançar per a un sol alumne, els paràmetres es mostren calculats amb les seves variables
-  (`{{num_taula}}`...) i es poden modificar. Només s'envien els que difereixen del valor per defecte.
+  (`{{ ordre }}`...) i es poden modificar. Només s'envien els que difereixen del valor per defecte.
 
 ## Incidències
 
@@ -796,7 +797,7 @@ cal obrir cap port ni conèixer la IP. Tot va per HTTPS i l'alumne s'autentica a
   root` el força a root. Així, si l'alumne hi té l'**AWS CLI** configurat, el codi pot cridar
   `aws ...` amb les seves credencials (que no passen mai per HeimdEye) per inspeccionar o alterar els
   seus recursos — p. ex. injectar una incidència al seu AWS i verificar-ne la reparació. El codi es
-  personalitza amb les variables de l'alumne (`HE_USUARI`, `HE_NOM_COMPLET`, `HE_NUM_TAULA`...),
+  personalitza amb les variables de l'alumne (`HE_USUARI`, `HE_NOM_COMPLET`, `HE_ORDRE`...),
   útils per filtrar recursos per etiqueta.
 
 ### API (`routes/api.php`)

@@ -136,7 +136,7 @@ return [
     */
     'ansible' => [
         'playbook_bin' => env('HEIMDEYE_ANSIBLE_PLAYBOOK', 'ansible-playbook'),
-        'student_group' => 'taula{{num_taula}}',
+        'student_group' => 'taula{{ordre}}',
     ],
 
 ];

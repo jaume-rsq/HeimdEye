@@ -283,9 +283,9 @@ class ActionPanelTest extends TestCase
     {
         Queue::fake();
         $this->actingAs($this->teacher);
-        $action = $this->action([['name' => 'usuari_pve', 'label' => 'Usuari', 'default' => 'he{{num_taula}}']]);
+        $action = $this->action([['name' => 'usuari_pve', 'label' => 'Usuari', 'default' => 'he{{ordre}}']]);
         $student = $this->module->students()->orderBy('ordre')->firstOrFail();
-        $expected = 'he'.app(VariableResolver::class)->resolve($student, $this->module)['num_taula'];
+        $expected = 'he'.app(VariableResolver::class)->resolve($student, $this->module)['ordre'];
 
         Livewire::test(ManageActionRuns::class, ['record' => $action->id])
             ->mountAction('executar')

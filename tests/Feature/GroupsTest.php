@@ -44,7 +44,7 @@ class GroupsTest extends TestCase
         $this->smix2 = Group::where('codi', 'SMIX2')->firstOrFail();
         $this->other = Group::create(['curs_id' => $this->module->curs_id, 'codi' => 'SMIX1', 'nom' => '1r SMIX']);
         $this->moved = $this->module->students()->orderBy('ordre')->firstOrFail();
-        $this->moved->update(['grup_id' => $this->other->id]);
+        $this->moved->groups()->sync([$this->other->id]);
 
         $teacher = User::create(['nom' => 'Prof', 'email' => 'prof@example.com', 'password' => 'secret', 'rol' => Role::Teacher, 'es_actiu' => true]);
         $teacher->teach($this->module);
@@ -74,9 +74,17 @@ class GroupsTest extends TestCase
     {
         Livewire::test(ListStudents::class)
             ->selectTableRecords([$this->moved->id])
-            ->callAction(TestAction::make('grup')->table()->bulk(), ['grup_id' => $this->smix2->id]);
+            ->callAction(TestAction::make('grup')->table()->bulk(), ['grup_id' => $this->smix2->id, 'accio' => 'afegir']);
 
-        $this->assertSame($this->smix2->id, $this->moved->fresh()->grup_id);
+        // Un repetidor pot ser de dos grups alhora.
+        $this->assertEqualsCanonicalizing([$this->other->id, $this->smix2->id], $this->moved->groups()->pluck('grups.id')->all());
+        $this->assertTrue($this->smix2->students()->whereKey($this->moved->id)->exists());
+
+        Livewire::test(ListStudents::class)
+            ->selectTableRecords([$this->moved->id])
+            ->callAction(TestAction::make('grup')->table()->bulk(), ['grup_id' => $this->other->id, 'accio' => 'treure']);
+
+        $this->assertSame([$this->smix2->id], $this->moved->groups()->pluck('grups.id')->all());
     }
 
     public function test_the_importer_puts_the_list_in_the_group(): void
@@ -84,7 +92,7 @@ class GroupsTest extends TestCase
         $rows = app(StudentImporter::class)->parse("xarxa,taula,alumne,email,alum\n198.51.100.240/28,Taula30,\"Nou, Alumne\",nou01@example.com,nou01\n");
         app(StudentImporter::class)->apply($this->module, $rows, deactivateMissing: false, groupId: $this->other->id);
 
-        $this->assertSame($this->other->id, Student::where('usuari', 'nou01')->value('grup_id'));
+        $this->assertSame([$this->other->id], Student::where('usuari', 'nou01')->firstOrFail()->groups()->pluck('grups.id')->all());
     }
 
     public function test_the_leaderboard_is_filtered_by_group(): void

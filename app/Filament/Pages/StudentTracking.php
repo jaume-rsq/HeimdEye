@@ -113,8 +113,8 @@ class StudentTracking extends Page
             $this->curs = $linked->curs_id;
         }
         $this->ensureYear();
-        if ($linked && $linked->grup_id !== null && $this->groups()->contains('id', $linked->grup_id)) {
-            $this->grup = $linked->grup_id;
+        if ($linked && ($group = $linked->groups->first(fn ($g) => $this->groups()->contains('id', $g->id)))) {
+            $this->grup = $group->id;
         }
         $this->ensureGroup();
         $modules = $this->modules();
@@ -276,7 +276,7 @@ class StudentTracking extends Page
 
         // Els avaluats del mòdul: alumnes, i professors amb entorn (variables o agent).
         return Module::find($this->modul)?->students()
-            ->when($this->grup, fn ($q) => $q->where('grup_id', $this->grup))
+            ->when($this->grup, fn ($q) => $q->inGroup($this->grup))
             ->orderByDesc('es_actiu')->orderBy('ordre')->orderBy('nom_complet')
             ->get() ?? collect();
     }
@@ -316,7 +316,9 @@ class StudentTracking extends Page
     {
         return $this->studentModules()->where('id', $this->modul)->map(function (Module $module) {
             // La posició, respecte al grup-classe triat (a la vista de l'alumne, el seu).
-            $group = $this->readonly() ? $this->student()?->grup_id : $this->grup;
+            $group = $this->readonly()
+                ? $this->student()?->groups()->whereHas('students.modules', fn ($q) => $q->whereKey($module->id))->value('grups.id')
+                : $this->grup;
             $board = app(Leaderboard::class)->build($module, groupId: $group);
             $row = collect($board['rows'])->firstWhere('student.id', $this->alumne);
             $last = $this->student()->runs()

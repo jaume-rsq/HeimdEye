@@ -100,9 +100,8 @@ class VariableResolver
         $fields = array_filter([
             'usuari' => $student->usuari,
             'nom_complet' => $student->nom_complet,
-            // ordre, amb dues xifres; num_taula n'és el nom antic i es manté per als checks que ja el fan servir.
+            // ordre, amb dues xifres (01, 02...).
             'ordre' => $student->ordre === null ? null : sprintf('%02d', $student->ordre),
-            'num_taula' => $student->ordre === null ? null : sprintf('%02d', $student->ordre),
             // La X ara és una variable pròpia; la columna només queda per a fitxes antigues.
             'x' => $student->x,
             'email' => $student->user?->email,

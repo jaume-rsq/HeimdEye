@@ -165,7 +165,7 @@ class InventoryPanelTest extends TestCase
     {
         $smix2 = Group::where('codi', 'SMIX2')->firstOrFail();
         $other = Group::create(['curs_id' => $this->module->curs_id, 'codi' => 'SMIX1', 'nom' => '1r SMIX']);
-        $this->student->update(['grup_id' => $other->id]);
+        $this->student->groups()->sync([$other->id]);
         $classmate = $smix2->students()->orderBy('ordre')->firstOrFail();
 
         // Sempre hi ha un grup: el primer del curs (SMIX1), només amb el seu alumne.

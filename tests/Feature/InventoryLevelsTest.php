@@ -118,7 +118,7 @@ class InventoryLevelsTest extends TestCase
             ->assertHasActionErrors(['clau']);
 
         $this->page()
-            ->callAction('createVariable', ['nivell' => Level::Module->value, 'clau' => 'nom_prova', 'valor' => 'T{{num_taula}}'])
+            ->callAction('createVariable', ['nivell' => Level::Module->value, 'clau' => 'nom_prova', 'valor' => 'T{{ordre}}'])
             ->assertHasNoActionErrors();
         $this->assertSame($this->module->id, Variable::where('clau', 'nom_prova')->sole()->modul_id);
     }

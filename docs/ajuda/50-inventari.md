@@ -2,7 +2,7 @@
 titol: Inventari i variables
 ordre: 50
 per: [professors]
-actualitzat: 2026-11-30
+actualitzat: 2026-12-01
 ---
 
 # Inventari i variables
@@ -24,8 +24,11 @@ Menú **Inventari → Persones**. Professors i alumnes es gestionen igual: cada 
   menys crear cursos). L'**admin global** és una marca de l'usuari (Administració → Usuaris).
 - **Mòduls propis**: l'alumne hi està matriculat; el professor l'imparteix i el pot editar.
 - **Mòduls aliens**: només de lectura, per veure què fa un altre professor.
-- **Ordre**: un número que ordena les llistes («03 · Nom»). A les plantilles és `{{ ordre }}`, i
-  `{{ num_taula }}` continua funcionant com a nom antic.
+- **Ordre**: un número que ordena les llistes («03 · Nom»). A les plantilles és `{{ ordre }}`
+  (amb dues xifres: `03`) i al codi, `$HE_ORDRE`.
+- **Grups**: els grups-classe del curs on és. Pot ser de més d'un (per exemple, un repetidor amb
+  mòduls de 1r i de 2n); el curs i el cicle sí que són únics. A la llista, l'acció **Grups**
+  afegeix o treu les persones marcades d'un grup.
 - **Variables pròpies**: parelles clau-valor de la persona, per exemple `x`. Es poden afegir les
   que calguin.
 
@@ -62,7 +65,7 @@ defineixen enlloc més: crear un tipus d'equip és crear un grup.
 
 ## Plantilles
 
-Un valor pot fer servir altres variables: `{{ ordre }}` (o `{{num_taula}}`), `{{ xarxa_aula | host(3) }}` (tercera
+Un valor pot fer servir altres variables: `{{ ordre }}`, `{{ xarxa_aula | host(3) }}` (tercera
 adreça útil de la xarxa), `{{ ip_pve | octet(4) }}`.
 
 Els secrets mai no arriben en clar a un equip d'alumne. HeimdEye no deixa desar codi que ho faria.

@@ -97,7 +97,7 @@ class CommonInventoryTest extends TestCase
         $student = $this->module->students()->where('es_actiu', true)->orderBy('ordre')->firstOrFail();
         $page = $this->page()->instance();
 
-        $this->assertSame('pve01-alumne01 → 198.51.100.20', $page->previewHost(['nom_host' => 'pve{{num_taula}}-{{usuari}}', 'adreca' => '{{ xarxa_aula | host(4) }}'], $student->id));
+        $this->assertSame('pve01-alumne01 → 198.51.100.20', $page->previewHost(['nom_host' => 'pve{{ordre}}-{{usuari}}', 'adreca' => '{{ xarxa_aula | host(4) }}'], $student->id));
         $this->assertStringContainsString('No s\'ha pogut calcular', $page->previewHost(['nom_host' => 'x', 'adreca' => '{{ xarxa_aula | host(99) }}'], $student->id));
         $this->assertSame('{{ip_pve}}', $this->module->hostTypes()->where('nom', 'pve')->value('adreca'));
     }

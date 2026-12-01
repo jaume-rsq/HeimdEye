@@ -118,7 +118,7 @@ class Module extends Model
     /** Mòduls amb algun alumne del grup matriculat (sense grup, tots). */
     public function scopeWithGroup(Builder $query, ?int $groupId): Builder
     {
-        return $query->when($groupId, fn (Builder $q) => $q->whereHas('students', fn (Builder $s) => $s->where('grup_id', $groupId)));
+        return $query->when($groupId, fn (Builder $q) => $q->whereHas('students', fn (Builder $s) => $s->inGroup($groupId)));
     }
 
     /** «9991 SX+SI+AW». */

@@ -56,7 +56,7 @@ class AgentInstancesTable
                     ->label('Grup')
                     ->options(fn () => Group::where('curs_id', $currentYear)->orderBy('codi')->get()->mapWithKeys(fn (Group $g) => [$g->id => $g->label()]))
                     ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null,
-                        fn (Builder $q, $id) => $q->whereHas('student', fn (Builder $s) => $s->where('grup_id', $id)))),
+                        fn (Builder $q, $id) => $q->whereHas('student', fn (Builder $s) => $s->inGroup((int) $id)))),
                 SelectFilter::make('modul')
                     ->label('Mòdul')
                     ->options(fn () => Module::where('curs_id', $currentYear)->orderBy('codi')->get()->mapWithKeys(fn (Module $m) => [$m->id => $m->label()]))

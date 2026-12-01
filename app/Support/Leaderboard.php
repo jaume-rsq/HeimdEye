@@ -45,7 +45,7 @@ class Leaderboard
         $required = $checks->where('tipus', CheckKind::Required);
 
         $students = $module->students()->onlyStudents()->where('es_actiu', true)
-            ->when($groupId, fn ($q) => $q->where('grup_id', $groupId))
+            ->when($groupId, fn ($q) => $q->inGroup($groupId))
             ->orderBy('ordre')->get();
         $states = CheckStudent::whereIn('check_id', $checks->keys())
             ->whereIn('alumne_id', $students->modelKeys())
