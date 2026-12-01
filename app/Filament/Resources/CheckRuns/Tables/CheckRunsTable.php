@@ -27,7 +27,7 @@ class CheckRunsTable
     public static function configure(Table $table, ?Check $check = null): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['check', 'checkVersion', 'student', 'batch.triggeredBy']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['check', 'checkVersion', 'student', 'batch.triggeredBy', 'batch.module']))
             ->defaultSort('id', 'desc')
             ->poll(fn () => RunBatch::where('origen', '!=', RunOrigin::Action)->whereNull('data_fi')->exists() ? '5s' : null)
             ->emptyStateHeading('Encara no s\'ha executat')
@@ -37,6 +37,9 @@ class CheckRunsTable
                     ->label('Check')
                     ->searchable()
                     ->visible($check === null),
+                TextColumn::make('batch.module.codi')
+                    ->label('Mòdul')
+                    ->visible((bool) $check?->module?->isLibrary()),
                 TextColumn::make('checkVersion.versio')
                     ->label('Versió')
                     ->prefix('v')
@@ -90,7 +93,7 @@ class CheckRunsTable
                     ->label('Versió')
                     ->options(fn () => $check?->versions()->orderByDesc('versio')->pluck('versio', 'id')->map(fn ($v) => "v{$v}") ?? [])
                     ->visible($check !== null),
-                ScopeFilters::student('alumne_id', 'curs', 'grup', 'modul', $check?->module?->id),
+                ScopeFilters::student('alumne_id', 'curs', 'grup', 'modul', $check?->module?->isLibrary() ? null : $check?->module?->id),
                 SelectFilter::make('estat')
                     ->options(CheckStatus::class)
                     ->multiple(),

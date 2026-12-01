@@ -53,7 +53,7 @@ class RunAction implements ShouldQueue
 
     public function handle(ActionRunner $runner): void
     {
-        $this->save($runner->runFor($this->action, $this->version, $this->student, $this->hostTypes, $this->params, $this->checkMode));
+        $this->save($runner->runFor($this->action, $this->version, $this->student, $this->hostTypes, $this->params, $this->checkMode, $this->batch->module));
 
         if ($this->verification) {
             foreach (Check::whereIn('id', $this->version->checks_verificacio ?? [])->get() as $check) {

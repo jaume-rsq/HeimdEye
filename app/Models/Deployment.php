@@ -18,7 +18,7 @@ class Deployment extends Model
     protected $table = 'desplegaments';
 
     protected $fillable = [
-        'accio_id', 'parametres', 'tipus_equip', 'cada_min', 'fins_a', 'estat', 'proper_intent_a',
+        'accio_id', 'modul_id', 'parametres', 'tipus_equip', 'cada_min', 'fins_a', 'estat', 'proper_intent_a',
         'intents', 'darrer_error', 'creat_per', 'aturat_per', 'acabat_a',
     ];
 
@@ -37,6 +37,12 @@ class Deployment extends Model
     public function action(): BelongsTo
     {
         return $this->belongsTo(Action::class, 'accio_id');
+    }
+
+    /** Mòdul de context d'una acció de la biblioteca (buit: el de l'acció). */
+    public function contextModule(): BelongsTo
+    {
+        return $this->belongsTo(Module::class, 'modul_id');
     }
 
     public function targets(): HasMany

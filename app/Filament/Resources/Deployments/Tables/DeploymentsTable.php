@@ -15,14 +15,14 @@ class DeploymentsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['action.module', 'createdBy', 'targets']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['action.module', 'contextModule', 'createdBy', 'targets']))
             ->defaultSort('created_at', 'desc')
             ->recordUrl(fn (Deployment $record) => DeploymentResource::getUrl('view', ['record' => $record]))
             ->poll('30s')
             ->columns([
                 TextColumn::make('action.nom')
                     ->label('Acció')
-                    ->description(fn (Deployment $record) => $record->action?->module?->codi)
+                    ->description(fn (Deployment $record) => $record->contextModule ? 'Biblioteca → '.$record->contextModule->codi : $record->action?->module?->codi)
                     ->weight('bold')
                     ->searchable(),
                 TextColumn::make('estat')

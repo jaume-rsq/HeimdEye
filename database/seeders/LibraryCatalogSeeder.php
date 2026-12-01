@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\Executor;
+use App\Enums\HostSystem;
 use App\Models\Module;
 use App\Support\Library;
 use Illuminate\Database\Seeder;
@@ -641,6 +642,7 @@ class LibraryCatalogSeeder extends Seeder
                     'bloc_id' => $block->id,
                     'descripcio' => $def['descripcio'],
                     'executor' => Executor::Ansible,
+                    'sistema' => HostSystem::Windows, // en llançar-les, només surten els equips Windows
                     'posicio' => $position + 1,
                 ],
             );

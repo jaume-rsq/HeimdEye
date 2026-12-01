@@ -90,7 +90,12 @@ final class ActionSummary
             ->selectRaw('max(id)');
         $runs = $action->runs()->whereIn('id', $latest)->with('version')->get()->keyBy('alumne_id');
 
-        return $action->module->students()->where('es_actiu', true)->orderBy('ordre')->get()
+        // A la biblioteca no hi ha alumnes propis: els que l'han rebuda en algun mòdul de context.
+        $students = $action->module?->isLibrary()
+            ? Student::whereKey($runs->keys())->orderBy('ordre')->orderBy('usuari')->get()
+            : $action->module->students()->where('es_actiu', true)->orderBy('ordre')->get();
+
+        return $students
             ->map(function ($student) use ($runs, $current) {
                 $run = $runs->get($student->id);
 

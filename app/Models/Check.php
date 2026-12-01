@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CheckKind;
 use App\Enums\Executor;
+use App\Enums\HostSystem;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -19,7 +20,7 @@ class Check extends Model
 
     protected $fillable = [
         'tasca_id', 'nom', 'descripcio', 'info', 'executor', 'tipus', 'punts',
-        'es_actiu', 'actiu_des', 'actiu_fins', 'data_limit', 'bonus_puntualitat_pct', 'posicio',
+        'es_actiu', 'actiu_des', 'actiu_fins', 'data_limit', 'bonus_puntualitat_pct', 'posicio', 'sistema',
     ];
 
     protected function casts(): array
@@ -31,6 +32,7 @@ class Check extends Model
             'actiu_des' => 'date',
             'actiu_fins' => 'date',
             'data_limit' => 'datetime',
+            'sistema' => HostSystem::class,
         ];
     }
 

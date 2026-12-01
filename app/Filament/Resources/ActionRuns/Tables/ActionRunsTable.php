@@ -27,10 +27,12 @@ class ActionRunsTable
     public static function configure(Table $table, ?ActionModel $action = null, ?int $simulationBatch = null): Table
     {
         $simulation = $simulationBatch !== null;
+        // Una acció de la biblioteca s'executa en mòduls diferents: es diu en quin.
+        $library = (bool) $action?->module?->isLibrary();
 
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query
-                ->with(['action', 'version', 'student', 'triggeredBy'])
+                ->with(['action', 'version', 'student', 'triggeredBy', ...($library ? ['batch.module'] : [])])
                 ->where('es_simulacio', $simulation)
                 ->when($simulation, fn (Builder $q) => $q->where('execucio_id', $simulationBatch)))
             ->defaultSort('id', 'desc')
@@ -43,6 +45,9 @@ class ActionRunsTable
                     ->label('Acció')
                     ->searchable()
                     ->visible($action === null),
+                TextColumn::make('batch.module.codi')
+                    ->label('Mòdul')
+                    ->visible($library),
                 TextColumn::make('version.versio')
                     ->label('Versió')
                     ->prefix('v')
@@ -99,7 +104,7 @@ class ActionRunsTable
                     ->label('Versió')
                     ->options(fn () => $action?->versions()->orderByDesc('versio')->pluck('versio', 'id')->map(fn ($v) => "v{$v}") ?? [])
                     ->visible($action !== null && ! $simulation),
-                ScopeFilters::student('alumne_id', 'curs', 'grup', 'modul', $action?->modul_id),
+                ScopeFilters::student('alumne_id', 'curs', 'grup', 'modul', $library ? null : $action?->modul_id),
                 SelectFilter::make('estat')
                     ->options(ActionStatus::class)
                     ->multiple(),

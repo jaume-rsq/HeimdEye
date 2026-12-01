@@ -437,6 +437,17 @@ treballar qualsevol professor, encara que no l'imparteixi (`App\Support\Library`
   cal, els equips on s'executa, que substitueixen els del codi (`App\Runner\HostsRewriter`:
   la línia `# hosts:` per a ssh i agent, els `hosts:` de cada play per a Ansible; local no en
   porta). Cap resultat es desa.
+- **Executar, Simular, desplegar i Comprovar sense copiar.** Una acció de la biblioteca s'executa
+  (també «Fins que tots estiguin bé») i un check es comprova triant al formulari el mòdul de
+  context, els alumnes i, si cal, els tipus d'equip, que substitueixen els del codi (obligatori
+  si és genèric). El lot és del mòdul de context (`execucions.modul_id`; als desplegaments,
+  `desplegaments.modul_id`) i les execucions el fan servir (`ActionRunner::contextModule`,
+  `CheckRunner::inContext`). L'historial mostra el mòdul de cada execució. Un check de la
+  biblioteca **només informa**: queda al log, però no toca l'estat de l'alumne, ni punts ni dates.
+- **Sistema.** Els tipus d'equip, i les accions i els checks de la biblioteca, poden dir un
+  sistema (`windows`, `linux`, `mikrotik`): en llançar-los només surten, i només s'accepten, els
+  tipus d'equip del mateix sistema o sense sistema. La migració posa Windows als tipus que es
+  connecten per WinRM.
 - **Copiar a….** Des de l'edició d'un check o d'una acció de la biblioteca: es tria el mòdul, la
   tasca (checks), els equips i el nom. Es crea una còpia independent (versió 1, check inactiu,
   amb el codi reescrit i validat per al mòdul de destinació). No queda cap enllaç: canviar

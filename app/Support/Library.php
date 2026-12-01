@@ -50,7 +50,12 @@ final class Library
         $block->forceFill(['modul_id' => $context->id])->setRelation('module', $context);
         $task->setRelation('block', $block);
 
-        return (clone $check)->setRelation('task', $task);
+        // Una instància nova i no un clon: el clon portaria el mòdul ja calculat (l'accessor «module»
+        // queda en memòria cau) i continuaria sent el de la biblioteca.
+        $copy = $check->newFromBuilder($check->getAttributes(), $check->getConnectionName());
+        $copy->setRelations([...$check->getRelations(), 'task' => $task]);
+
+        return $copy;
     }
 
     /** Crea el curs i el mòdul si no hi són (cal algun cicle, perquè un mòdul en té). */

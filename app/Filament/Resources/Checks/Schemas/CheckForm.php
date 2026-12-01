@@ -4,10 +4,12 @@ namespace App\Filament\Resources\Checks\Schemas;
 
 use App\Enums\CheckKind;
 use App\Enums\Executor;
+use App\Enums\HostSystem;
 use App\Filament\Support\CopyCode;
 use App\Filament\Support\ScopeFields;
 use App\Models\Block;
 use App\Models\Check;
+use App\Models\Module;
 use App\Runner\Params;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CodeEditor;
@@ -65,6 +67,11 @@ class CheckForm
                                 : null)
                             ->columnSpanFull(),
                         Textarea::make('descripcio')->label('Descripció')->rows(2)->columnSpanFull(),
+                        Select::make('sistema')
+                            ->options(HostSystem::class)
+                            ->placeholder('Qualsevol')
+                            ->visible(fn (Get $get) => (bool) Module::find($get('modul_id'))?->isLibrary())
+                            ->helperText('Biblioteca: en llançar-lo només surten els equips d\'aquest sistema (o sense sistema).'),
                         MarkdownEditor::make('info')
                             ->label('Info per a l\'alumne')
                             ->default(self::INFO_TEMPLATE)

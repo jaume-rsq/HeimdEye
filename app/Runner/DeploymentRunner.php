@@ -12,6 +12,7 @@ use App\Models\Check;
 use App\Models\CheckRun;
 use App\Models\Deployment;
 use App\Models\DeploymentTarget;
+use App\Models\Module;
 use App\Models\Student;
 use App\Models\User;
 use Filament\Actions\Action as NotificationAction;
@@ -48,7 +49,7 @@ class DeploymentRunner
      *
      * @throws InvalidArgumentException si l'acció no es pot executar així
      */
-    public function start(Action $action, Collection $students, array $hostTypes, array $params, int $everyMinutes, ?Carbon $until, ?User $user): Deployment
+    public function start(Action $action, Collection $students, array $hostTypes, array $params, int $everyMinutes, ?Carbon $until, ?User $user, ?Module $context = null): Deployment
     {
         if ($students->isEmpty()) {
             throw new InvalidArgumentException('Cal triar algun alumne');
@@ -60,11 +61,13 @@ class DeploymentRunner
             throw new InvalidArgumentException('El límit ha de ser una data futura');
         }
         $version = $action->currentVersion ?? throw new InvalidArgumentException("L'acció no té codi");
-        $this->actions->prepare($action, $version, $hostTypes, $params, false);
+        $module = ActionRunner::contextModule($action, $context);
+        $this->actions->prepare($action, $version, $hostTypes, $params, false, $module);
 
-        $deployment = DB::transaction(function () use ($action, $students, $hostTypes, $params, $everyMinutes, $until, $user) {
+        $deployment = DB::transaction(function () use ($action, $module, $students, $hostTypes, $params, $everyMinutes, $until, $user) {
             $deployment = Deployment::create([
                 'accio_id' => $action->id,
+                'modul_id' => $module->id === $action->modul_id ? null : $module->id,
                 'parametres' => $params ?: null,
                 'tipus_equip' => $hostTypes ?: null,
                 'cada_min' => $everyMinutes,
@@ -95,7 +98,7 @@ class DeploymentRunner
         if ($deployment->estat->isFinished()) {
             return;
         }
-        $deployment->loadMissing('action.currentVersion', 'action.module');
+        $deployment->loadMissing('action.currentVersion', 'action.module', 'contextModule');
         $targets = $deployment->targets()->with('student')->get();
 
         foreach ($targets->where('estat', TargetStatus::Running) as $target) {
@@ -183,7 +186,7 @@ class DeploymentRunner
         $action = $deployment->action;
         $students = $targets->map(fn (DeploymentTarget $t) => $t->student)->values();
         try {
-            $batch = $this->actions->prepareBatch($action, $students, $deployment->tipus_equip ?? [], $deployment->parametres ?? [], $deployment->createdBy);
+            $batch = $this->actions->prepareBatch($action, $students, $deployment->tipus_equip ?? [], $deployment->parametres ?? [], $deployment->createdBy, false, $deployment->contextModule);
             $batch->update(['desplegament_id' => $deployment->id]);
             foreach ($targets as $target) {
                 $target->update([

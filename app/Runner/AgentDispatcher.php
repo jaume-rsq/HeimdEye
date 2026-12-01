@@ -37,7 +37,7 @@ class AgentDispatcher
     public function enqueue(Action $action, ActionVersion $version, Collection $students, array $params, ?User $user, RunBatch $batch, ?RunBatch $verification = null, array $hostTypes = []): void
     {
         // Acció genèrica: els rols són els triats en executar-la.
-        $code = HostsRewriter::forLaunch(Executor::Agent, $version->codi, $hostTypes);
+        $code = HostsRewriter::forLaunch(Executor::Agent, ActionRunner::launchCode($action, $version->codi, $hostTypes), $hostTypes);
         $rols = CodeHeaders::parse($code)->hosts;
         $expiry = $action->agentExpirySeconds();
 
@@ -65,7 +65,7 @@ class AgentDispatcher
 
         $builder = new ContextBuilder($this->resolver);
         try {
-            $context = $builder->build($action->module, $student, Executor::Agent, $code, $version->temps_max_seg, $params);
+            $context = $builder->build($batch->module, $student, Executor::Agent, $code, $version->temps_max_seg, $params);
         } catch (InvalidArgumentException $e) {
             // El codi no es pot preparar per a aquest alumne (li falta una variable, un secret...).
             ActionRun::create([...$base, 'estat' => ActionStatus::Error, 'sortida' => $e->getMessage(), 'data_fi' => now()]);
@@ -119,7 +119,7 @@ class AgentDispatcher
     {
         $builder = new ContextBuilder($this->resolver);
         try {
-            $context = $builder->build($check->module, $student, Executor::Agent, $version->codi, $version->temps_max_seg, Params::values($version->parametres));
+            $context = $builder->build($check->module?->isLibrary() ? $batch->module : $check->module, $student, Executor::Agent, $version->codi, $version->temps_max_seg, Params::values($version->parametres));
         } catch (InvalidArgumentException $e) {
             // No es pot preparar per a aquest alumne (li falta una variable, un secret...): queda com
             // una execució amb error al log, sense feina pendent per a l'agent.

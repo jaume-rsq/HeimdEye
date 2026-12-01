@@ -136,7 +136,12 @@ final class CheckSummary
             ->with('checkVersion')->get()->keyBy('alumne_id');
         $runs = $runs->union($skipped);
 
-        return $check->module->students()->where('es_actiu', true)->orderBy('ordre')->get()
+        // A la biblioteca no hi ha alumnes propis: els que l'han passat en algun mòdul de context.
+        $students = $check->module?->isLibrary()
+            ? Student::whereKey($runs->keys())->orderBy('ordre')->orderBy('usuari')->get()
+            : $check->module->students()->where('es_actiu', true)->orderBy('ordre')->get();
+
+        return $students
             ->map(function ($student) use ($runs, $current, $check, $corrections) {
                 $run = $runs->get($student->id);
 
