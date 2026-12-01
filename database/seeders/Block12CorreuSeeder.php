@@ -108,7 +108,7 @@ class Block12CorreuSeeder extends Seeder
         // Equip nou del bloc: l'LXC mail (10.X.0.25), accessible com els altres Linux (usuari jaume).
         $module->variables()->updateOrCreate(['nivell' => Level::Module, 'clau' => 'ip_mail'], ['valor' => '10.{{x}}.0.25']);
         $module->hostTypes()->updateOrCreate(['nom' => 'mail'], [
-            'grup_ansible' => 'vm_mail', 'es_unic' => false, 'nom_host' => 'mail{{num_taula}}', 'adreca' => '{{ip_mail}}',
+            'grup_ansible' => 'vm_mail', 'es_unic' => false, 'nom_host' => 'mail{{ordre}}', 'adreca' => '{{ip_mail}}',
             'posicio' => ($module->hostTypes()->max('posicio') ?? 0) + 1,
         ]);
 

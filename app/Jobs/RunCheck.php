@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Runner\CheckResult;
 use App\Runner\CheckRunner;
 use App\Runner\ResultRecorder;
+use App\Support\Library;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Jobs\SyncJob;
@@ -36,11 +37,15 @@ class RunCheck implements ShouldQueue
 
     public ?CheckVersion $version;
 
+    /**
+     * @param  list<string>  $hostTypes  equips en lloc dels del codi (només checks de la biblioteca)
+     */
     public function __construct(
         public RunBatch $batch,
         public Check $check,
         public Student $student,
         ?CheckVersion $version = null,
+        public array $hostTypes = [],
     ) {
         $this->onQueue(config('heimdeye.runner.queue'));
         $this->version = $version ?? $check->currentVersion;
@@ -49,7 +54,9 @@ class RunCheck implements ShouldQueue
 
     public function handle(CheckRunner $runner, ResultRecorder $recorder): void
     {
-        $result = $runner->run($this->check, $this->student, $this->version);
+        // Un check de la biblioteca s'executa amb el mòdul del lot (el de context).
+        $check = $this->check->module?->isLibrary() ? Library::inContext($this->check, $this->batch->module) : $this->check;
+        $result = $runner->run($check, $this->student, $this->version ? CheckRunner::withHosts($check, $this->version, $this->hostTypes) : null);
 
         // Executat ara mateix (sync) no hi ha cua on tornar-lo a posar: es desa tal com surt.
         $transient = in_array($result->status, [CheckStatus::Unavailable, CheckStatus::Timeout], true);

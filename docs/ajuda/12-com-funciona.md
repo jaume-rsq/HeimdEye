@@ -2,7 +2,7 @@
 titol: Com funciona
 ordre: 12
 per: [professors]
-actualitzat: 2026-10-29
+actualitzat: 2026-12-01
 ---
 
 # Com funciona
@@ -46,7 +46,7 @@ nit (02:00), Verificar o Executar
         │
         ▼
   un treball a la cua per alumne ──▶ HeimdEye prepara el context de l'alumne:
-                                       variables (ip_router, num_taula...),
+                                       variables (ip_router, ordre...),
                                        paràmetres i els secrets que el codi esmenta
                                               │
                                               ▼

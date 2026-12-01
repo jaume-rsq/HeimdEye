@@ -50,7 +50,7 @@
             <div style="font-weight: 600;">Correccions del professor</div>
             @foreach ($corrections as $c)
                 <div>
-                    ✎ {{ sprintf('%02d', $c->student->num_taula) }} · {{ $c->student->nom_complet }}:
+                    ✎ {{ $c->student->orderLabel() }} · {{ $c->student->nom_complet }}:
                     <strong>{{ match ($c->estat_professor) { true => 'assolit', false => 'no assolit', null => 'automàtic' } }}</strong>
                     <span style="opacity: .7;">· {{ $c->teacherUpdatedBy?->nom ?: 'professor' }} el {{ $c->data_correccio->format('d/m/Y H:i') }}</span>
                     @if (filled($c->comentari_professor))<span style="opacity: .7;">· {{ \Illuminate\Support\Str::limit($c->comentari_professor, 120) }}</span>@endif

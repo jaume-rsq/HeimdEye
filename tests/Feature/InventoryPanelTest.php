@@ -37,7 +37,7 @@ class InventoryPanelTest extends TestCase
         parent::setUp();
 
         $this->module = Module::where('codi', '9991')->firstOrFail();
-        $this->student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $this->student = $this->module->students()->orderBy('ordre')->firstOrFail();
         $this->actingAs(User::create(['nom' => 'Prof', 'email' => 'prof@example.com', 'password' => 'secret', 'rol' => Role::Teacher, 'es_actiu' => true]));
     }
 
@@ -97,12 +97,12 @@ class InventoryPanelTest extends TestCase
         $this->assertNotEmpty($own);
         Livewire::test(EditStudent::class, ['record' => $this->student->id])
             ->assertSchemaStateSet(['variables' => $own])
-            ->fillForm(['alies' => 'Fènix', 'num_taula' => 0, 'x' => 0, 'variables' => ['ip_router' => '198.51.100.99']])
+            ->fillForm(['alies' => 'Fènix', 'ordre' => 0, 'variables' => ['ip_router' => '198.51.100.99']])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $this->assertSame('Fènix', $this->student->fresh()->alies);
-        $this->assertSame(0, $this->student->fresh()->num_taula, 'la taula 0 és vàlida');
+        $this->assertSame(0, $this->student->fresh()->ordre, 'la taula 0 és vàlida');
         $this->assertSame(['ip_router' => '198.51.100.99'], $this->student->fresh()->variables);
         $this->assertSame(1, Variable::where('alumne_id', $this->student->id)->count());
     }
@@ -126,7 +126,7 @@ class InventoryPanelTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Livewire::test(CreateStudent::class)
             ->fillForm([
-                'usuari' => 'prova', 'nom_complet' => 'Prova Alumne', 'num_taula' => 0, 'x' => 0, 'usuari_id' => $user->id,
+                'usuari' => 'prova', 'nom_complet' => 'Prova Alumne', 'ordre' => 0, 'usuari_id' => $user->id,
                 'curs_id' => $this->student->curs_id, 'cicle_id' => $this->student->cicle_id,
             ])
             ->call('create')
@@ -165,8 +165,8 @@ class InventoryPanelTest extends TestCase
     {
         $smix2 = Group::where('codi', 'SMIX2')->firstOrFail();
         $other = Group::create(['curs_id' => $this->module->curs_id, 'codi' => 'SMIX1', 'nom' => '1r SMIX']);
-        $this->student->update(['grup_id' => $other->id]);
-        $classmate = $smix2->students()->orderBy('num_taula')->firstOrFail();
+        $this->student->groups()->sync([$other->id]);
+        $classmate = $smix2->students()->orderBy('ordre')->firstOrFail();
 
         // Sempre hi ha un grup: el primer del curs (SMIX1), només amb el seu alumne.
         Livewire::test(InventoryOverview::class)

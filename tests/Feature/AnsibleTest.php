@@ -40,7 +40,7 @@ class AnsibleTest extends TestCase
         $this->module->hostTypes()->create([
             'nom' => 'local',
             'grup_ansible' => 'locals',
-            'nom_host' => 'local{{num_taula}}',
+            'nom_host' => 'local{{ordre}}',
             'adreca' => '127.0.0.1',
             'variables_connexio' => ['ansible_connection' => 'local', 'ansible_python_interpreter' => 'auto_silent'],
         ]);
@@ -57,7 +57,7 @@ class AnsibleTest extends TestCase
     /** @return Collection<int, Student> */
     private function students(): Collection
     {
-        return Student::whereIn('usuari', ['alumne01', 'alumne02'])->orderBy('num_taula')->get();
+        return Student::whereIn('usuari', ['alumne01', 'alumne02'])->orderBy('ordre')->get();
     }
 
     /**
@@ -87,7 +87,7 @@ class AnsibleTest extends TestCase
                 - ansible.builtin.command: echo "{{ nom_taula }} {{ xarxa_aula }}"
                 - ansible.builtin.fail:
                     msg: "Falla la {{ nom_taula }}"
-                  when: num_taula == '02'
+                  when: ordre == '02'
             YAML);
 
         $batch = $this->launch($action, ['local']);
@@ -190,7 +190,7 @@ class AnsibleTest extends TestCase
         $this->module->hostTypes()->create([
             'nom' => 'tancat',
             'grup_ansible' => 'tancats',
-            'nom_host' => 'tancat{{num_taula}}',
+            'nom_host' => 'tancat{{ordre}}',
             'adreca' => '127.0.0.1',
             'variables_connexio' => ['ansible_port' => 1],
         ]);

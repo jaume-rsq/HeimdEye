@@ -7,6 +7,7 @@ use App\Models\AcademicYear;
 use App\Models\Group;
 use App\Models\Module;
 use App\Models\Student;
+use App\Support\Library;
 use App\Support\StudentImporter;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -21,6 +22,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 /**
@@ -31,7 +33,7 @@ class ImportStudents extends Page
 {
     protected static string $resource = StudentResource::class;
 
-    protected static ?string $title = 'Importar alumnes';
+    protected static ?string $title = 'Importar persones';
 
     protected string $view = 'filament.pages.import-students';
 
@@ -61,7 +63,7 @@ class ImportStudents extends Page
                     ->schema([
                         Select::make('modul_id')
                             ->label('Mòdul')
-                            ->options(fn () => Module::with('academicYear')->orderBy('codi')->get()
+                            ->options(fn () => self::modules()
                                 ->mapWithKeys(fn (Module $m) => [$m->id => trim("{$m->codi} {$m->nom}").' · '.$m->academicYear?->nom]))
                             ->required()
                             ->live()
@@ -78,7 +80,9 @@ class ImportStudents extends Page
                         View::make('filament.import-dropzone'),
                         Textarea::make('text')
                             ->label('Llista')
-                            ->helperText('Capçalera: '.implode(', ', StudentImporter::COLUMNS).'. Separada per comes o tabuladors (es pot enganxar directament del full de càlcul).')
+                            ->helperText(fn (Get $get) => Module::find($get('modul_id'))?->isClassroom()
+                                ? 'Mòdul d\'aula: una fila per equip. Capçalera amb, com a mínim, '.implode(', ', StudentImporter::EQUIP_COLUMNS).' (el nom, p. ex. PC07). Opcional: ordre (si no n\'hi ha, els números del nom). Cada columna més (ip, mac...) es desa com a variable de l\'equip. Els equips no tenen usuari d\'accés.'
+                                : 'Capçalera amb, com a mínim, '.implode(', ', StudentImporter::COLUMNS).'. Opcionals: taula (o ordre), rol (alumne, professor, admin) i usuari. Cada columna més es desa com a variable de la persona. Separada per comes o tabuladors (es pot enganxar directament del full de càlcul).')
                             ->rows(10)
                             ->extraInputAttributes(['style' => 'font-family: ui-monospace, monospace; font-size: .8rem'])
                             ->required()
@@ -112,13 +116,31 @@ class ImportStudents extends Page
         $this->error = null;
     }
 
+    /**
+     * Mòduls on es pot importar: tots menys la biblioteca; els d'aula, només qui gestiona les persones
+     * del curs Biblioteca.
+     *
+     * @return Collection<int, Module>
+     */
+    private static function modules(): Collection
+    {
+        return Module::regular()->with('academicYear')->orderBy('codi')->get()
+            ->filter(fn (Module $m) => ! $m->isClassroom() || Library::canManagePeople(auth()->user()))
+            ->values();
+    }
+
     /** @return array{0: Module, 1: list<array<string, string>>}|null */
     private function input(): ?array
     {
         $data = $this->form->getState();
-        $module = Module::find($data['modul_id']);
+        $module = self::modules()->firstWhere('id', (int) $data['modul_id']);
+        if ($module === null) {
+            $this->error = 'Tria un mòdul.';
+
+            return null;
+        }
         try {
-            return [$module, app(StudentImporter::class)->parse($data['text'] ?? '')];
+            return [$module, app(StudentImporter::class)->parse($data['text'] ?? '', $module->isClassroom())];
         } catch (InvalidArgumentException $e) {
             $this->error = $e->getMessage();
 
@@ -141,7 +163,7 @@ class ImportStudents extends Page
             return;
         }
 
-        $label = fn (array|Student $s) => sprintf('%02d · %s (%s)', $s['num_taula'], $s['nom_complet'], $s['usuari']);
+        $label = fn (array|Student $s) => sprintf('%s · %s (%s)', $s['ordre'] === null ? '—' : sprintf('%02d', $s['ordre']), $s['nom_complet'], $s['usuari']);
         $this->preview = [
             'nous' => array_map($label, $plan['nous']),
             'canvis' => array_map(fn (array $c) => [
@@ -155,7 +177,7 @@ class ImportStudents extends Page
 
     private function confirmText(): string
     {
-        $parts = [count($this->preview['nous']).' alumnes nous', count($this->preview['canvis']).' amb canvis'];
+        $parts = [count($this->preview['nous']).' persones noves', count($this->preview['canvis']).' amb canvis'];
         if (($this->data['desactivar'] ?? false) && $this->preview['absents']) {
             $parts[] = count($this->preview['absents']).' passaran a inactius';
         }

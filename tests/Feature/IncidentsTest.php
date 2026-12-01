@@ -96,7 +96,7 @@ class IncidentsTest extends TestCase
 
     private function students(int $n = 2)
     {
-        return $this->module->students()->orderBy('num_taula')->limit($n)->get();
+        return $this->module->students()->orderBy('ordre')->limit($n)->get();
     }
 
     /** Simula que l'agent torna el resultat de totes les execucions pendents de l'acció. */

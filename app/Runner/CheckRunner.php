@@ -7,6 +7,7 @@ use App\Enums\RunOrigin;
 use App\Jobs\RunCheck;
 use App\Models\Check;
 use App\Models\CheckVersion;
+use App\Models\Module;
 use App\Models\RunBatch;
 use App\Models\Student;
 use App\Models\User;
@@ -15,6 +16,7 @@ use App\Runner\Executors\Executor;
 use App\Runner\Executors\LocalExecutor;
 use App\Runner\Executors\SshExecutor;
 use App\Support\Demo;
+use App\Support\Library;
 use App\Support\VariableResolver;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -40,14 +42,16 @@ class CheckRunner
      *
      * @throws InvalidArgumentException si el check no es pot executar
      */
-    public function launch(Check $check, Collection $students, ?User $user = null, bool $sync = false): RunBatch
+    public function launch(Check $check, Collection $students, ?User $user = null, bool $sync = false, ?Module $context = null, array $hostTypes = []): RunBatch
     {
         $version = $check->currentVersion ?? throw new InvalidArgumentException('El check no té codi');
-        $this->prepare($check, $version);
+        $inContext = self::inContext($check, $context, $hostTypes);
+        ActionRunner::assertSystem($check->sistema, $inContext->module, $hostTypes);
+        $this->prepare($inContext, self::withHosts($inContext, $version, $hostTypes));
         Demo::consumeRuns($user, $students->count());
 
         $batch = RunBatch::create([
-            'modul_id' => $check->module->id,
+            'modul_id' => $inContext->module->id,
             'origen' => RunOrigin::Manual,
             'llancat_per' => $user?->id,
             'data_inici' => now(),
@@ -63,7 +67,7 @@ class CheckRunner
         }
 
         foreach ($students as $student) {
-            $job = new RunCheck($batch, $check, $student, $version);
+            $job = new RunCheck($batch, $check, $student, $version, $hostTypes);
             if (! $sync) {
                 dispatch($job);
 
@@ -77,6 +81,27 @@ class CheckRunner
         }
 
         return $batch;
+    }
+
+    /**
+     * Afegeix un check d'un alumne a un lot que ja existeix (els checks de verificació d'una
+     * acció): a la cua del servidor o, si és d'agent, com a feina pendent per a la instància.
+     * Un check d'agent no es pot executar des d'un treball de la cua (desaria un error).
+     */
+    public function dispatchInto(RunBatch $batch, Check $check, Student $student, ?User $user = null): void
+    {
+        $version = $check->currentVersion;
+        if ($version === null) {
+            return;
+        }
+
+        if ($check->executor === ExecutorType::Agent) {
+            app(AgentDispatcher::class)->enqueueCheck($check, $version, collect([$student]), $user, $batch);
+
+            return;
+        }
+
+        dispatch(new RunCheck($batch, $check, $student, $version));
     }
 
     /**
@@ -144,5 +169,43 @@ class CheckRunner
             ExecutorType::Ansible => app(AnsibleExecutor::class),
             default => null,
         };
+    }
+
+    /**
+     * Un check de la biblioteca s'executa en un mòdul de context (alumnes, variables, equips i
+     * secrets), i se li poden canviar els equips. Els altres, al seu mòdul i amb els seus equips.
+     *
+     * @param  list<string>  $hostTypes
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function inContext(Check $check, ?Module $context, array $hostTypes = []): Check
+    {
+        if (! $check->module?->isLibrary()) {
+            if (($context !== null && $context->id !== $check->module?->id) || $hostTypes !== []) {
+                throw new InvalidArgumentException('Només els checks de la biblioteca es poden llançar en un altre mòdul o amb altres equips');
+            }
+
+            return $check;
+        }
+        if ($context === null || $context->isLibrary()) {
+            throw new InvalidArgumentException('Un check de la biblioteca es llança triant un mòdul: tria\'n un');
+        }
+
+        return Library::inContext($check, $context);
+    }
+
+    /**
+     * La versió amb els equips triats en lloc dels del codi (sense desar: només per executar-la).
+     *
+     * @param  list<string>  $hostTypes
+     */
+    public static function withHosts(Check $check, CheckVersion $version, array $hostTypes): CheckVersion
+    {
+        if ($hostTypes === []) {
+            return $version;
+        }
+
+        return (clone $version)->forceFill(['codi' => HostsRewriter::rewrite($check->executor, $version->codi, $hostTypes)]);
     }
 }

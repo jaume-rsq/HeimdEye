@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /** Grup-classe d'un curs (1r SMIX, 2n SMIX...). Els alumnes en són d'un i es matriculen a mòduls. */
 class Group extends Model
@@ -24,9 +24,10 @@ class Group extends Model
         return $this->belongsTo(Cycle::class, 'cicle_id');
     }
 
-    public function students(): HasMany
+    /** Persones del grup. Una persona pot ser de més d'un grup del seu curs. */
+    public function students(): BelongsToMany
     {
-        return $this->hasMany(Student::class, 'grup_id');
+        return $this->belongsToMany(Student::class, 'grup_alumne', 'grup_id', 'alumne_id');
     }
 
     /** «SMIX2 · 2n SMIX», o només el codi. */

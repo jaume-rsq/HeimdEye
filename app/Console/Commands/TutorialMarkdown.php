@@ -38,7 +38,7 @@ class TutorialMarkdown extends Command
             ."> És el mateix contingut que es veu a l'app: no l'editis a mà.\n\n"
             ."El tutorial és un curs com qualsevol altre: {$modules->count()} mòduls, amb blocs, tasques, checks i accions, i "
             .$modules->flatMap->students->unique('id')->count().' alumnes ficticis ('
-            .$modules->flatMap->students->unique('id')->sortBy('num_taula')->pluck('nom_complet')->implode(', ')."), cadascun amb un servidor.\n";
+            .$modules->flatMap->students->unique('id')->sortBy('ordre')->pluck('nom_complet')->implode(', ')."), cadascun amb un servidor.\n";
 
         foreach ($modules as $module) {
             $md .= "\n## {$module->codi} · {$module->nom}\n\n";

@@ -160,9 +160,9 @@ class DomainModelTest extends TestCase
         unlink($path);
 
         $student = Student::where('usuari', 'prova')->firstOrFail();
-        $this->assertSame(31, $student->x);
+        $this->assertSame('31', $student->variables['x']);
         $this->assertSame('Prova, Alumne', $student->nom_complet);
-        $this->assertSame('Taula 11', $student->publicName());
+        $this->assertSame('Alumne 11', $student->publicName());
     }
 
     public function test_inventory_has_the_hosts_of_each_student(): void
@@ -175,5 +175,7 @@ class DomainModelTest extends TestCase
         $this->assertArrayNotHasKey('heimdeye_ssh_pubkey_file', (array) $inventory['all']['vars']);
         $files->cleanup();
         $this->assertSame('198.51.100.18', $inventory['all']['children']['estacio_windows']['hosts']['estacio01']['ansible_host']);
+        // El play també pot dir el nom del tipus d'equip (estacio), com a "# hosts:".
+        $this->assertArrayHasKey('estacio01', $inventory['all']['children']['estacio']['hosts']);
     }
 }

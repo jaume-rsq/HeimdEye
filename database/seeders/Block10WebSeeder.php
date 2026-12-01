@@ -91,7 +91,7 @@ class Block10WebSeeder extends Seeder
         // Equip nou del bloc: l'LXC web (10.X.0.21), accessible com els altres Linux (usuari jaume).
         $module->variables()->updateOrCreate(['nivell' => Level::Module, 'clau' => 'ip_web'], ['valor' => '10.{{x}}.0.21']);
         $module->hostTypes()->updateOrCreate(['nom' => 'web'], [
-            'grup_ansible' => 'vm_web', 'es_unic' => false, 'nom_host' => 'web{{num_taula}}', 'adreca' => '{{ip_web}}',
+            'grup_ansible' => 'vm_web', 'es_unic' => false, 'nom_host' => 'web{{ordre}}', 'adreca' => '{{ip_web}}',
             'posicio' => ($module->hostTypes()->max('posicio') ?? 0) + 1,
         ]);
 

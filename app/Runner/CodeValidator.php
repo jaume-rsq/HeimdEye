@@ -46,6 +46,7 @@ class CodeValidator
             if (in_array('all', $rols, true)) {
                 throw new InvalidArgumentException('No es pot fer servir "all": cal dir els rols concrets');
             }
+            self::assertChooseAlone($rols);
 
             return null;
         }
@@ -61,6 +62,12 @@ class CodeValidator
         }
         if (in_array('all', $groups, true)) {
             throw new InvalidArgumentException('No es pot fer servir "all": cal dir els grups d\'equips concrets');
+        }
+        // Acció genèrica: els equips es trien en executar-la (i llavors es valida el codi reescrit).
+        if (in_array(HostsRewriter::CHOOSE, $groups, true)) {
+            self::assertChooseAlone($groups);
+
+            return null;
         }
         // La biblioteca no té equips propis: els grups es validen en provar el codi (contra el mòdul
         // de context) i en copiar-lo a una tasca real.
@@ -78,6 +85,18 @@ class CodeValidator
         return $visible
             ->filter(fn (HostType $type) => collect($groups)->contains(fn ($group) => $matches($type, $group)))
             ->values();
+    }
+
+    /**
+     * "triar_abans_executar" no es pot barrejar amb grups concrets.
+     *
+     * @param  list<string>  $groups
+     */
+    private static function assertChooseAlone(array $groups): void
+    {
+        if (in_array(HostsRewriter::CHOOSE, $groups, true) && count(array_unique($groups)) > 1) {
+            throw new InvalidArgumentException('"'.HostsRewriter::CHOOSE.'" ha d\'anar sol, sense altres grups d\'equips');
+        }
     }
 
     /** @throws InvalidArgumentException si el codi fa servir formes que ja no existeixen */

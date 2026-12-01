@@ -33,7 +33,7 @@ use Livewire\Attributes\Url;
 
 /**
  * Seguiment d'una incidència: una fila per alumne i avaria, amb l'estat (es refresca sol), quan
- * s'ha injectat i quant ha trigat a resoldre-la, i els botons per comprovar, reparar, tancar o esborrar.
+ * s'ha injectat i quant ha trigat a resoldre-la, i els botons per verificar, reparar, tancar o esborrar.
  *
  * @property Incident $record
  */
@@ -87,7 +87,7 @@ class ManageIncidentAssignments extends ManageRelatedRecords
                     ->description(fn (IncidentStudent $record) => $record->student?->nom_complet)
                     ->searchable()
                     ->sortable(query: fn (Builder $query, string $direction) => $query->orderBy(
-                        Student::select('num_taula')->whereColumn('alumnes.id', 'incidencies_alumne.alumne_id')->limit(1),
+                        Student::select('ordre')->whereColumn('alumnes.id', 'incidencies_alumne.alumne_id')->limit(1),
                         $direction,
                     )),
                 TextColumn::make('instancia')
@@ -138,8 +138,8 @@ class ManageIncidentAssignments extends ManageRelatedRecords
                 SelectFilter::make('alumne_id')
                     ->label('Alumne')
                     ->options(fn () => Student::whereIn('id', $this->getOwnerRecord()->assignments()->select('alumne_id'))
-                        ->orderBy('num_taula')->get()
-                        ->mapWithKeys(fn (Student $s) => [$s->id => sprintf('%02d · %s', $s->num_taula, $s->nom_complet ?: $s->usuari)]))
+                        ->orderBy('ordre')->get()
+                        ->mapWithKeys(fn (Student $s) => [$s->id => sprintf('%s · %s', $s->orderLabel(), $s->nom_complet ?: $s->usuari)]))
                     ->searchable()
                     ->multiple(),
                 SelectFilter::make('opcio_id')
@@ -168,11 +168,11 @@ class ManageIncidentAssignments extends ManageRelatedRecords
                     ->visible(fn (IncidentStudent $record) => $record->option?->accio_id !== null)
                     ->url(fn (IncidentStudent $record) => ActionResource::getUrl('runs', ['record' => $record->option->accio_id])),
                 Action::make('comprovar')
-                    ->label('Comprovar')
-                    ->icon(Heroicon::OutlinedCheckCircle)
-                    ->color('success')
+                    ->label('Verificar')
+                    ->icon(Heroicon::OutlinedPlay)
+                    ->color('primary')
                     ->iconButton()
-                    ->tooltip('Llançar ara el check de resolució')
+                    ->tooltip('Verificar ara (llança el check de resolució)')
                     ->visible(fn (IncidentStudent $record) => in_array($record->estat, [IncidentStatus::Verificant, IncidentStatus::Oberta], true) && $record->option?->check_id)
                     ->action(fn (IncidentStudent $record) => self::verify(collect([$record]))),
                 Action::make('reparar')
@@ -213,8 +213,8 @@ class ManageIncidentAssignments extends ManageRelatedRecords
             ])
             ->toolbarActions([
                 BulkAction::make('comprovarTots')
-                    ->label('Comprovar')
-                    ->icon(Heroicon::OutlinedCheckCircle)
+                    ->label('Verificar')
+                    ->icon(Heroicon::OutlinedPlay)
                     ->action(fn (Collection $records) => self::verify($records)),
                 BulkAction::make('repararTots')
                     ->label('Reparar')

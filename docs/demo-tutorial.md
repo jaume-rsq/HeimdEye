@@ -7,7 +7,7 @@ El tutorial és un curs com qualsevol altre: 2 mòduls, amb blocs, tasques, chec
 
 ## TUT1 · Primers passos amb els checks
 
-**Equips:** `servidor` (servidor{{num_taula}} → {{ip_servidor}}). **Variables de mòdul:** `ip_servidor = alumne{{num_taula}}`.
+**Equips:** `servidor` (servidor{{ordre}} → {{ip_servidor}}). **Variables de mòdul:** `ip_servidor = alumne{{ordre}}`.
 
 ### Bloc 1. Com està organitzat HeimdEye
 
@@ -29,7 +29,7 @@ HeimdEye fa ping al servidor de l'alumne.
 
 **Objectiu del test:** veure el check més senzill: un script de bash que s'executa al servidor HeimdEye (executor **local**) i passa si acaba amb codi 0.
 
-**Justificació:** cada alumne té les seves variables, que arriben a l'script com a `HE_<VARIABLE>`. Aquí `HE_IP_SERVIDOR` és la variable de mòdul `ip_servidor = alumne{{num_taula}}`, i per a l'Ada val `alumne01`. La línia `HEIMDEYE_MSG:` és el missatge que veuen el professor i l'alumne.
+**Justificació:** cada alumne té les seves variables, que arriben a l'script com a `HE_<VARIABLE>`. Aquí `HE_IP_SERVIDOR` és la variable de mòdul `ip_servidor = alumne{{ordre}}`, i per a l'Ada val `alumne01`. La línia `HEIMDEYE_MSG:` és el missatge que veuen el professor i l'alumne.
 
 ```bash
 ping -c1 -W2 "$HE_IP_SERVIDOR" >/dev/null || { echo "HEIMDEYE_MSG: $HE_IP_SERVIDOR no respon"; exit 1; }
@@ -119,7 +119,7 @@ echo "HEIMDEYE_MSG: $(head -1 /etc/motd)"
 
 ## TUT2 · Accions: configurar els equips dels alumnes
 
-**Equips:** `servidor` (servidor{{num_taula}} → {{ip_servidor}}). **Variables de mòdul:** `ip_servidor = alumne{{num_taula}}`.
+**Equips:** `servidor` (servidor{{ordre}} → {{ip_servidor}}). **Variables de mòdul:** `ip_servidor = alumne{{ordre}}`.
 
 ### Bloc 1. Accions del professor
 

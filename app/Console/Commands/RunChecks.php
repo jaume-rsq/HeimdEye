@@ -98,16 +98,22 @@ class RunChecks extends Command
         return self::SUCCESS;
     }
 
-    /** @return Collection<int, Module> */
+    /**
+     * Mòduls del curs actual. Els d'aula i la biblioteca mai no tenen checks automàtics.
+     *
+     * @return Collection<int, Module>
+     */
     private function modules(): Collection
     {
         if ($code = $this->option('module')) {
-            return Module::where('codi', $code)
+            $modules = Module::where('codi', $code)
                 ->whereHas('academicYear', fn (Builder $q) => $q->where('es_actual', true))
                 ->get();
+        } else {
+            $modules = AcademicYear::where('es_actual', true)->first()?->modules ?? collect();
         }
 
-        return AcademicYear::where('es_actual', true)->first()?->modules ?? collect();
+        return $modules->reject(fn (Module $m) => $m->isClassroom() || $m->isLibrary())->values();
     }
 
     /** @return Collection<int, Check> */
@@ -120,10 +126,11 @@ class RunChecks extends Command
                 ->when($this->option('block'), fn (Builder $q, $number) => $q->where('numero', $number)));
 
         // Els checks d'agent no entren al escombrat automàtic (ni nocturn): necessiten una
-        // instància efímera connectada i es llancen a mà des de HeimdEye. Amb --check es respecten.
+        // instància efímera connectada i es llancen a mà des de HeimdEye. Els d'incidència tampoc:
+        // els llança el seguiment de la incidència. Amb --check es respecten.
         return $this->option('check')
             ? $query->whereIn('id', $this->option('check'))->get()
-            : $query->where('executor', '!=', Executor::Agent)->activeOn()->get();
+            : $query->where('executor', '!=', Executor::Agent)->withoutIncidents()->activeOn()->get();
     }
 
     /** @return Collection<int, Student> */
@@ -133,7 +140,7 @@ class RunChecks extends Command
             ->where('es_actiu', true)
             ->when($this->option('student'), fn (Builder $q, $keys) => $q->where(fn (Builder $q) => $q
                 ->whereIn('usuari', $keys)
-                ->orWhereIn('num_taula', array_filter($keys, 'ctype_digit'))))
+                ->orWhereIn('ordre', array_filter($keys, 'ctype_digit'))))
             ->get();
     }
 }

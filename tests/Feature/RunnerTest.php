@@ -49,7 +49,7 @@ class RunnerTest extends TestCase
         Module::where('codi', '9991')->sole()->hostTypes()->create([
             'nom' => $name,
             'grup_ansible' => "{$name}s",
-            'nom_host' => "{$name}{{num_taula}}",
+            'nom_host' => "{$name}{{ordre}}",
             'adreca' => '127.0.0.1',
             'variables_connexio' => ['ansible_port' => 1],
         ]);
@@ -276,7 +276,7 @@ class RunnerTest extends TestCase
     public function test_recorder_keeps_the_first_pass_date(): void
     {
         $check = $this->check('true');
-        $student = Student::firstOrFail();
+        $student = Student::onlyStudents()->orderBy('id')->firstOrFail();
         $batch = RunBatch::create(['modul_id' => $check->task->block->modul_id, 'origen' => 'manual', 'totals' => ['expected' => 2]]);
         $recorder = app(ResultRecorder::class);
 
@@ -309,7 +309,7 @@ class RunnerTest extends TestCase
     public function test_student_option_accepts_the_table_number(): void
     {
         $check = $this->check('echo ok');
-        $table = Student::where('usuari', 'alumne03')->value('num_taula');
+        $table = Student::where('usuari', 'alumne03')->value('ordre');
 
         $this->artisan('heimdeye:run', ['--check' => [$check->id], '--student' => [(string) $table], '--dry' => true])
             ->expectsOutputToContain('alumne03')
@@ -353,7 +353,7 @@ class RunnerTest extends TestCase
         $check = $this->check("# hosts: tancats\ntrue", Executor::Ssh);
         $batch = RunBatch::create(['modul_id' => $check->task->block->modul_id, 'origen' => 'nocturna']);
 
-        $job = (new RunCheck($batch, $check, Student::firstOrFail()))->withFakeQueueInteractions();
+        $job = (new RunCheck($batch, $check, Student::onlyStudents()->orderBy('id')->firstOrFail()))->withFakeQueueInteractions();
         $job->handle(app(CheckRunner::class), app(ResultRecorder::class));
 
         $job->assertReleased(180);
@@ -444,7 +444,7 @@ class RunnerTest extends TestCase
     {
         $check = $this->check('echo v1');
         $batch = RunBatch::create(['modul_id' => $check->task->block->modul_id, 'origen' => 'nocturna', 'totals' => ['expected' => 1]]);
-        $job = new RunCheck($batch, $check, Student::firstOrFail());
+        $job = new RunCheck($batch, $check, Student::onlyStudents()->orderBy('id')->firstOrFail());
         $first = $check->currentVersion;
         $check->versions()->create(['versio' => 2, 'codi' => 'echo v2', 'temps_max_seg' => 10]);
 

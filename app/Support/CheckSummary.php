@@ -6,6 +6,7 @@ use App\Enums\CheckOverview;
 use App\Enums\CheckStatus;
 use App\Filament\Pages\StudentTracking;
 use App\Models\Check;
+use App\Models\Student;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,7 +40,7 @@ final class CheckSummary
             ->join('tasques', 'tasques.id', '=', 'checks.tasca_id')
             ->join('blocs', 'blocs.id', '=', 'tasques.bloc_id')
             ->leftJoin('modul_alumne', 'modul_alumne.modul_id', '=', 'blocs.modul_id')
-            ->leftJoin('alumnes', fn ($join) => $join->on('alumnes.id', '=', 'modul_alumne.alumne_id')->where('alumnes.es_actiu', true))
+            ->leftJoin('alumnes', fn ($join) => $join->on('alumnes.id', '=', 'modul_alumne.alumne_id')->where('alumnes.es_actiu', true)->where(fn ($q) => Student::evaluatedConstraint($q)))
             ->groupBy('checks.id')
             ->selectRaw('checks.id, count(alumnes.id) as n')
             ->pluck('n', 'checks.id');
@@ -55,7 +56,7 @@ final class CheckSummary
             ->join('tasques', 'tasques.id', '=', 'checks.tasca_id')
             ->join('blocs', 'blocs.id', '=', 'tasques.bloc_id')
             ->join('alumnes', fn ($join) => $join->on('alumnes.id', '=', 'r.alumne_id')->where('alumnes.es_actiu', true))
-            ->join('modul_alumne', fn ($join) => $join->on('modul_alumne.alumne_id', '=', 'r.alumne_id')->on('modul_alumne.modul_id', '=', 'blocs.modul_id'))
+            ->join('modul_alumne', fn ($join) => $join->on('modul_alumne.alumne_id', '=', 'r.alumne_id')->on('modul_alumne.modul_id', '=', 'blocs.modul_id')->where(fn ($q) => Student::evaluatedConstraint($q)))
             ->whereIn('r.id', $latest);
 
         $counts = $runs()
@@ -83,7 +84,7 @@ final class CheckSummary
             ->join('tasques', 'tasques.id', '=', 'checks.tasca_id')
             ->join('blocs', 'blocs.id', '=', 'tasques.bloc_id')
             ->join('alumnes', fn ($join) => $join->on('alumnes.id', '=', 'ca.alumne_id')->where('alumnes.es_actiu', true))
-            ->join('modul_alumne', fn ($join) => $join->on('modul_alumne.alumne_id', '=', 'ca.alumne_id')->on('modul_alumne.modul_id', '=', 'blocs.modul_id'))
+            ->join('modul_alumne', fn ($join) => $join->on('modul_alumne.alumne_id', '=', 'ca.alumne_id')->on('modul_alumne.modul_id', '=', 'blocs.modul_id')->where(fn ($q) => Student::evaluatedConstraint($q)))
             ->leftJoinSub(DB::table('execucions_check')
                 ->where('estat', '!=', CheckStatus::Skipped->value)
                 ->groupBy('check_id', 'alumne_id')
@@ -135,13 +136,18 @@ final class CheckSummary
             ->with('checkVersion')->get()->keyBy('alumne_id');
         $runs = $runs->union($skipped);
 
-        return $check->module->students()->where('es_actiu', true)->orderBy('num_taula')->get()
+        // A la biblioteca no hi ha alumnes propis: els que l'han passat en algun mòdul de context.
+        $students = $check->module?->isLibrary()
+            ? Student::whereKey($runs->keys())->orderBy('ordre')->orderBy('usuari')->get()
+            : $check->module->students()->where('es_actiu', true)->orderBy('ordre')->get();
+
+        return $students
             ->map(function ($student) use ($runs, $current, $check, $corrections) {
                 $run = $runs->get($student->id);
 
                 return [
                     'id' => $student->id,
-                    'taula' => sprintf('%02d', $student->num_taula),
+                    'taula' => $student->orderLabel(),
                     'nom' => $student->nom_complet,
                     'estat' => $run?->estat,
                     'versio' => $run?->checkVersion?->versio,

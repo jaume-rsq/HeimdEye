@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\AgentInstance;
 use App\Models\ConsoleMessage;
 use App\Models\ConsoleSession;
 use App\Models\Student;
@@ -27,6 +28,7 @@ class AgentConsoleController
         if ($session->alumne_id !== $student->id) {
             return response()->json(['error' => 'La sessió no és d\'aquest alumne'], 403);
         }
+        $this->heartbeat($session);
 
         $hold = (int) config('heimdeye.agent.console_hold_seconds', 20);
         $deadline = microtime(true) + $hold;
@@ -62,6 +64,7 @@ class AgentConsoleController
         if ($session->alumne_id !== $student->id) {
             return response()->json(['error' => 'La sessió no és d\'aquest alumne'], 403);
         }
+        $this->heartbeat($session);
         $data = $request->validate(['output' => ['required', 'string']]);
 
         if ($session->isOpen()) {
@@ -77,6 +80,14 @@ class AgentConsoleController
         }
 
         return response()->json(['closed' => ! $session->fresh()->isOpen()]);
+    }
+
+    /** Mentre la consola és oberta l'agent no fa long poll: cada petició de consola és senyal de vida. */
+    private function heartbeat(ConsoleSession $session): void
+    {
+        if ($session->instancia_id !== null) {
+            AgentInstance::whereKey($session->instancia_id)->update(['darrer_batec' => now()]);
+        }
     }
 
     private function student(Request $request): Student

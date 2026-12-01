@@ -84,13 +84,15 @@ Xarxa	Taula	Alumne	eMail	alum
 192.168.20.32/28	Taula01	Cognoms, Nom	usuari@iesjulioantonio.cat	alum32
 ```
 
-L'usuari és la part del correu abans de l'`@`, i X = 20 + número de taula. Si el fitxer no
+L'usuari és la part del correu abans de l'`@`, l'ordre és el número de taula i la X (variable
+pròpia) = 20 + taula. Columnes opcionals: `rol` (alumne, professor, admin) i `usuari`; qualsevol
+altra columna es desa com a variable pròpia. Si el fitxer no
 existeix, es carrega `students.example.csv` (si és buit, no es crea cap alumne). Els tests
 sempre fan servir els 10 alumnes ficticis de `tests/fixtures/students.csv`.
 
 Cada alumne rep `xarxa_aula` (columna Xarxa) i `nom_alum` (columna alum) com a variables pròpies.
 
-Durant el curs, la mateixa llista s'importa des del panell (Alumnes → **Importar llista**):
+Durant el curs, la mateixa llista s'importa des del panell (Inventari → Persones → **Importar llista**):
 s'enganxa o s'arrossega el fitxer (es llegeix al navegador, no es puja), es previsualitzen els
 alumnes nous, els canvis i els que ja no hi són, i només s'aplica en confirmar. Els que no hi són
 es poden marcar inactius; no s'esborra mai cap alumne. El seeder fa servir el mateix servei
@@ -178,7 +180,7 @@ Totes les variables són a la taula `variables`, amb un nivell (`nivell`): `glob
 (darrera), `{{ ip_pve | octet(4) }}`.
 
 Prioritat, de menys a més: global, curs, mòdul, camps de l'alumne (`usuari`, `nom_complet`,
-`num_taula`, `x`, `email`) i variables pròpies de l'alumne (nivell `alumne`). Una variable
+`ordre`, `x`, `email`) i variables pròpies de l'alumne (nivell `alumne`). Una variable
 pròpia amb el mateix nom que una de mòdul és la manera de fer una excepció per a un alumne.
 
 Les variables d'un tipus d'equip (`ansible_connection`, `ansible_port`...) no entren en aquesta
@@ -203,11 +205,21 @@ Els noms de taules i camps són en català (sense accents); les classes PHP es m
 - `moduls`: oficial o lliure (`combina` llista els mòduls oficials que agrupa), amb l'accés
   per defecte als equips (`secret_acces_id`). Les variables són a `variables` (vegeu «Variables»)
   i els secrets a `secrets` (vegeu «Equips, inventari Ansible i secrets»).
-- `grups`: grups-classe d'un curs (codi únic per curs, cicle opcional). Un alumne és d'un grup
-  (`alumnes.grup_id`, opcional) i es matricula als mòduls que calgui. Un grup amb alumnes no es
+- `grups`: grups-classe d'un curs (codi únic per curs, cicle opcional). Una fitxa pot ser de
+  més d'un grup del seu curs (`grup_alumne`; p. ex. un repetidor amb mòduls de 1r i de 2n) i es
+  matricula als mòduls que calgui. Un grup amb alumnes no es
   pot esborrar; esborrar el curs esborra els seus grups.
-- `alumnes` pertanyen a un curs i un cicle i es matriculen a mòduls (`modul_alumne`).
-  Els professors s'assignen a mòduls (`modul_professor`).
+- `usuaris` és la persona (el correu amb què entra); `es_admin` = admin de tota la instal·lació.
+- `alumnes` són les **fitxes per curs** (a la interfície, «Persones»), de professors i alumnes:
+  `rol` (`alumne`, `professor` o `admin` del curs), `ordre` (ordena les llistes; a les plantilles
+  `{{ ordre }}`, al codi `$HE_ORDRE`), àlies, token de l'agent. Únic (usuari, curs). La resta
+  de dades (la X, la xarxa…) són variables pròpies (`variables` amb nivell `alumne`).
+- `modul_alumne` relaciona fitxes i mòduls amb `acces`: `propi` (matriculat / l'imparteix) o
+  `lectura` (mòdul alien). Un professor s'avalua (checks, Seguiment, mai leaderboard) només si té
+  entorn: variables pròpies o agent.
+- `usuaris.rol`, `alumnes.num_taula`, `alumnes.x`, `alumnes.grup_id` i `modul_professor` queden de l'esquema anterior
+  fins a la neteja; ja no decideixen res, llevat que el rol antic de professor encara dona accés
+  al panell.
 - `checks`: tipus obligatori/opcional, punts, `es_actiu` (null = segueix `actiu_des`/`actiu_fins`),
   `data_limit` i bonus de puntualitat en %. El codi és a `versions_check` (vegeu «Codi» més avall).
 - `execucions`: un lot per nocturna, execució manual o acció. `execucions_check`: log de cada
@@ -240,7 +252,7 @@ sempre se sap quin codi exacte va córrer.
   l'historial en gris, però l'estat de l'alumne, les dates d'assoliment i els punts no canvien, i
   no compta com a darrera execució a les graelles ni als filtres.
 - **Variables de l'alumne:** arriben com a entorn `HE_<NOM>` en majúscules: `HE_X`,
-  `HE_NUM_TAULA`, `HE_USUARI`, `HE_IP_PVE`, `HE_IP_ROUTER`... Són totes les variables de
+  `HE_ORDRE`, `HE_USUARI`, `HE_IP_PVE`, `HE_IP_ROUTER`... Són totes les variables de
   l'alumne (vegeu «Variables» i `App\Support\VariableResolver`). A Ansible són variables de
   grup de l'alumne (`{{ ip_pve }}`, `{{ nom_taula }}`...).
 - **Paràmetres:** `HE_PARAM_<NOM>` a `local` i `ssh`; a Ansible, una variable amb el seu nom.
@@ -277,6 +289,12 @@ out=$(sudo -n qm list) || { echo "No es pot executar qm list"; exit 1; }
   Si falta, o un grup no existeix, el codi no es pot desar i l'execució dona `error`. A Ansible
   fa aquesta feina el `hosts:` de cada play, amb les mateixes regles. `all`, comodins i
   variables no hi són permesos: cal dir els grups concrets.
+- `# hosts: triar_abans_executar` (o `hosts: triar_abans_executar` als plays d'Ansible): **acció
+  genèrica**, que no diu on va. A Executar, Provar i en crear un desplegament cal triar els tipus
+  d'equip (amb l'agent, els rols); el selector només mostra els compatibles amb l'executor (amb
+  `ssh`, només els que es connecten per SSH). El codi es reescriu amb els triats
+  (`HostsRewriter::forLaunch`) i llavors es valida. Ha d'anar sol, i només és per a accions: un
+  check corre sol de nit i ha de dir on va (no es pot desar, i si s'executa dona `error`).
 - L'antiga `# credencial: <nom>` ja no existeix i dona `error`. Amb `ssh`, l'accés és el del
   tipus d'equip o el del mòdul; en `local`, n'hi ha prou d'esmentar el secret
   (`$HE_SECRET_API_ZABBIX_PASSWORD`, `$HE_SECRET_SSH_ALTRE_KEY_FILE`). La migració del
@@ -419,10 +437,39 @@ treballar qualsevol professor, encara que no l'imparteixi (`App\Support\Library`
   cal, els equips on s'executa, que substitueixen els del codi (`App\Runner\HostsRewriter`:
   la línia `# hosts:` per a ssh i agent, els `hosts:` de cada play per a Ansible; local no en
   porta). Cap resultat es desa.
+- **Executar, Simular, desplegar i Comprovar sense copiar.** Una acció de la biblioteca s'executa
+  (també «Fins que tots estiguin bé») i un check es comprova triant al formulari el mòdul de
+  context, els alumnes i, si cal, els tipus d'equip, que substitueixen els del codi (obligatori
+  si és genèric). El lot és del mòdul de context (`execucions.modul_id`; als desplegaments,
+  `desplegaments.modul_id`) i les execucions el fan servir (`ActionRunner::contextModule`,
+  `CheckRunner::inContext`). L'historial mostra el mòdul de cada execució. Un check de la
+  biblioteca **només informa**: queda al log, però no toca l'estat de l'alumne, ni punts ni dates.
+- **Sistema.** Els tipus d'equip, i les accions i els checks de la biblioteca, poden dir un
+  sistema (`windows`, `linux`, `mikrotik`): en llançar-los només surten, i només s'accepten, els
+  tipus d'equip del mateix sistema o sense sistema. La migració posa Windows als tipus que es
+  connecten per WinRM.
 - **Copiar a….** Des de l'edició d'un check o d'una acció de la biblioteca: es tria el mòdul, la
   tasca (checks), els equips i el nom. Es crea una còpia independent (versió 1, check inactiu,
   amb el codi reescrit i validat per al mòdul de destinació). No queda cap enllaç: canviar
   l'original no canvia les còpies.
+
+### Mòduls d'aula (equips d'una classe)
+
+Per gestionar els PC d'una aula sense lligar-los als alumnes de cap mòdul, al curs Biblioteca hi
+pot haver **mòduls d'aula** (tipus `aula`, Administració → Mòduls i blocs). Els seus «alumnes» són
+els equips:
+
+- Només el 0000 és la biblioteca (`Module::isLibrary`); un mòdul d'aula (`isClassroom`) és un
+  mòdul normal: surt com a mòdul de context en llançar accions i checks de la biblioteca, i els
+  seus checks propis guarden l'estat de cada equip (Seguiment).
+- Els equips s'importen a Inventari → Persones → Importar llista triant el mòdul d'aula: columna
+  obligatòria `equip` (PC07); `ordre` opcional (si no n'hi ha, els números del nom); la resta
+  (`ip`, `mac`...) són variables de l'equip. No tenen usuari d'accés ni correu. Si un PC es canvia,
+  només cal canviar-ne la variable.
+- Els tipus d'equip del mòdul fan servir aquestes variables (p. ex. adreça `{{ ip }}`).
+- **Cap check automàtic** (l'execució nocturna se'ls salta) i fora del leaderboard.
+- Les persones del curs Biblioteca només les veuen i gestionen els admins globals i els admins
+  d'aquest curs (fitxa amb rol admin al curs Biblioteca; `Library::canManagePeople`).
 
 ## Equips, inventari Ansible i secrets
 
@@ -490,9 +537,9 @@ també poden ser playbooks (`executor = ansible`).
   panell; els crea l'importador). Amb `HEIMDEYE_AUTH=cloudflare` l'usuari es reconeix pel correu de
   Google Workspace i no hi ha contrasenya. Ningú es pot canviar el rol, desactivar-se ni esborrar-se
   a si mateix; un usuari amb fitxa d'alumne no s'esborra des d'aquí.
-- **Grups** (`/admin/grups`): grups-classe de cada curs. Els alumnes s'hi posen des de la fitxa,
-  amb l'acció en bloc **Posar al grup** de la llista d'alumnes o en importar la llista (es tria el
-  grup al costat del mòdul).
+- **Grups** (`/admin/grups`): grups-classe de cada curs. Una persona pot ser de més d'un grup del seu
+  curs. S'hi posen des de la fitxa, amb l'acció en bloc **Grups** de la llista de Persones (afegir
+  o treure) o en importar la llista (es tria el grup al costat del mòdul; s'hi afegeixen).
 - **Cursos** (`/admin/cursos`) i **Cicles** (`/admin/cicles`). Només hi ha un curs actual: marcar-ne
   un desmarca l'anterior. Un curs o un cicle amb mòduls o alumnes no es pot esborrar.
 - **Mòduls i blocs** (`/admin/moduls-i-blocs`): dades del mòdul, professors, i els seus blocs amb
@@ -591,8 +638,10 @@ amb el seu compte de Google; en local, pel formulari de `/alumne/login`. Un alum
 la darrera execució, el comentari del professor i les icones Info (ⓘ) i Verificar (▶). No hi ha
 selector d'alumne, Corregir ni editar, i el servidor els rebutja encara que es cridin a mà.
 
-L'alumne pot **verificar** un check (`MyProgress::verify`): només un check actiu cada vegada, només
-per a ell i el mateix check com a molt un cop cada 10 minuts (`MyProgress::VERIFY_EVERY`). Abans,
+L'alumne pot **verificar** un check (`MyProgress::verify`): només un check cada vegada (actiu, o el
+d'una avaria que té oberta: vegeu [Incidències](#incidències)), només per a ell i el mateix check com
+a molt un cop cada 10 minuts (`MyProgress::VERIFY_EVERY`; cada incidència pot fixar un altre
+interval). Abans,
 el navegador li demana que comprovi primer que funciona; mentre espera, la icona surt grisa amb els
 minuts que falten. El compte és al `RateLimiter` de Laravel (memòria cau, clau per alumne i check):
 no afegeix cap taula ni camp, caduca sol i no se'l salta canviant de navegador o de sessió. El
@@ -656,7 +705,32 @@ Menú Accions → Llista d'accions (`/admin/accions`):
   en estat `error` i l'excepció va al log de Laravel.
 - Si hi ha feines a la cua que cap worker no processa, el panell ho avisa a dalt de tot.
 - En llançar per a un sol alumne, els paràmetres es mostren calculats amb les seves variables
-  (`{{num_taula}}`...) i es poden modificar. Només s'envien els que difereixen del valor per defecte.
+  (`{{ ordre }}`...) i es poden modificar. Només s'envien els que difereixen del valor per defecte.
+
+### Desplegaments
+
+Per garantir que una acció acaba aplicada a tots els alumnes triats, encara que algun equip
+estigui apagat o falli. A **Executar** es marca «Fins que tots estiguin bé» i es tria cada quant es
+reintenta (minuts o hores; 1 h per defecte) i fins quan (7 dies per defecte; buit = sense límit).
+Es crea un desplegament (`desplegaments`, una fila per alumne a `desplegament_objectius`) i se'n
+llança el primer intent.
+
+- `heimdeye:deployments` (cada minut) mira el resultat del darrer intent de cada alumne: és **bé**
+  si totes les seves execucions són `ok` o `changed` i, si la versió té checks de verificació,
+  si aquests també passen (o surten omesos). Qualsevol altre resultat
+  (`failed`, `error`, `unavailable`, `timeout`, `caducada`...) el deixa **fallant**.
+- Quan toca, torna a llançar l'acció **amb la versió vigent** només als que no estan bé ni en marxa:
+  si es corregeix el codi, el següent intent ja va amb la correcció. Cada intent és un lot normal
+  (`execucions.desplegament_id`) i surt a l'historial de l'acció.
+- S'acaba quan tots estan bé o exclosos (**completat**), quan passa el límit (**límit assolit**,
+  després d'esperar els intents en marxa) o quan el professor l'atura. Qui l'ha creat rep un avís
+  a la campaneta del panell (`notifications`). Un desplegament completat no es reobre: si després
+  canvia l'acció, se'n llança un de nou.
+- De nit (de 20 min abans a 60 min després de `HEIMDEYE_NIGHTLY_AT`) no es llancen intents, perquè
+  els checks nocturns i el desplegament de l'aplicació esperen la cua buida.
+- Menú **Accions → Desplegaments**: llista (per defecte els que estan en curs) i seguiment amb una
+  fila per alumne (estat, intents, versió amb què ha quedat bé, darrer resultat i sortida), i els
+  botons Intentar ara, Interval i límit, Aturar, Reprendre (aturat o al límit) i Excloure/Incloure.
 
 ## Incidències
 
@@ -665,7 +739,9 @@ perquè la resolguin. Fa servir les accions per trencar i els checks per saber s
 arreglada; HeimdEye en deixa constància per alumne.
 
 - **Definició** (menú Accions → Incidències, `/admin/incidencies`): nom, mòdul, bloc, tasca
-  (opcional: un bloc pot tenir incidències diferents per tasca), equip, el **símptoma** que llegirà l'alumne i les notes del professor. Cada **opció** és una acció
+  (opcional: un bloc pot tenir incidències diferents per tasca), equip, el **símptoma** que llegirà l'alumne, els **minuts entre verificacions**
+  (`minuts_verificacio`; buit: 10) i les notes del professor. Una incidència pot ser una categoria
+  (p. ex. DNS) amb moltes opcions. Cada **opció** és una acció, amb el seu símptoma opcional (buit: el de la incidència),
   (millor marcada com a «acció d'avaria», `accions.es_incidencia`) amb valors per als seus
   paràmetres, el **check de resolució**, una acció de **reparació** opcional (rep els mateixos
   paràmetres) i un **pes** per al sorteig. Una mateixa acció amb un paràmetre diferent pot fer
@@ -680,14 +756,29 @@ arreglada; HeimdEye en deixa constància per alumne.
 - **Seguiment** (`incidencies_alumne`, `App\Runner\Incidents\IncidentTracker`):
   `pendent` mentre s'executa l'acció → `verificant` quan acaba bé (es llança el check, que
   ha de fallar) → `oberta` → `resolta` quan qualsevol execució del check passa després de la
-  injecció (la de l'alumne, la del professor o la nocturna), amb el temps que ha trigat.
+  injecció (la de l'alumne, la del professor o, si el check no és de tipus incidència, la nocturna),
+  amb el temps que ha trigat.
   Desviacions: `error` (l'acció ha fallat o no es pot llançar), `no_efectiva` (el check ja
   passava), `caducada` (l'agent no l'ha recollida), `tancada` i `reparada` (professor).
 - A la pàgina de seguiment (es refresca sola): Comprovar (llança el check), Reparar (acció de
   reparació), Tancar (sense reparar res), i l'historial de l'acció amb la sortida.
-- No donen punts. Si el check de resolució és d'un bloc normal, l'avaria no treu punts
-  assolits (només surt «ara no passa»); si és només per a la incidència, posa'l desactivat i
-  amb 0 punts.
+- No donen punts. El check de resolució és millor que sigui de tipus **incidència**
+  (`CheckKind::Incident`): no puntua ni surt a cap recompte (bloc, mòdul, tasca ni leaderboard),
+  no té dates, i no s'executa a la ronda nocturna ni amb «Verificar» d'una tasca, un bloc o el
+  mòdul. El llança el seguiment de la incidència, o algú d'un en un. Si és un check normal d'un
+  bloc, es continua comportant com sempre (i l'avaria no treu punts assolits, només surt
+  «ara no passa»).
+- **L'alumne** no veu cap check de resolució fins que ha rebut l'avaria (estat `verificant`,
+  `oberta`, `resolta`, `tancada` o `reparada`; mai `pendent`, `error`, `caducada` ni
+  `no_efectiva`). Llavors hi veu el nom de la incidència, el símptoma, el termini si n'hi ha i
+  l'estat (Comprovant, Oberta, Resolta o Tancada), sense el nom del check, missatges, sortida ni
+  codi, i només les execucions fetes després d'injectar-la. El pot verificar mentre la té oberta
+  i, si el llançament té termini, fins que s'acaba.
+- Bloc 12 (correu): `php artisan db:seed --class=Block12IncidentsSeeder --force`, després del
+  `Block12CorreuSeeder`. Crea la tasca «Pas 15 · Incidències» amb cinc casos (servei, DNS, router,
+  Proxmox i seguretat) de sis variants cada un, amb els checks de tipus incidència i les accions
+  d'avaria i de reparació. Entra a l'LXC mail i a ns1 des del Proxmox (cal `qemu-guest-agent` a
+  ns1). No llança res i, un cop llançada la sessió, no es pot tornar a executar.
 - Exemple: `php artisan db:seed --class=Tiquet2TecnoServeisSeeder --force` (tiquet 2 del projecte
   AWS TecnoServeis). Crea els checks de les proves F1-F8 (més R2 i la política), les accions que
   munten el tiquet (SG del 80, tancar el que sobra als SG, nftables, NACL, Flow Logs, tot alhora,
@@ -766,7 +857,7 @@ cal obrir cap port ni conèixer la IP. Tot va per HTTPS i l'alumne s'autentica a
   root` el força a root. Així, si l'alumne hi té l'**AWS CLI** configurat, el codi pot cridar
   `aws ...` amb les seves credencials (que no passen mai per HeimdEye) per inspeccionar o alterar els
   seus recursos — p. ex. injectar una incidència al seu AWS i verificar-ne la reparació. El codi es
-  personalitza amb les variables de l'alumne (`HE_USUARI`, `HE_NOM_COMPLET`, `HE_NUM_TAULA`...),
+  personalitza amb les variables de l'alumne (`HE_USUARI`, `HE_NOM_COMPLET`, `HE_ORDRE`...),
   útils per filtrar recursos per etiqueta.
 
 ### API (`routes/api.php`)

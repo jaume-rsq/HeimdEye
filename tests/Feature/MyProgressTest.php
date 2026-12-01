@@ -32,7 +32,7 @@ class MyProgressTest extends TestCase
         parent::setUp();
 
         $module = Module::where('codi', '9991')->firstOrFail();
-        $this->student = $module->students()->orderBy('num_taula')->firstOrFail();
+        $this->student = $module->students()->orderBy('ordre')->firstOrFail();
         $this->check = Check::whereIn('tasca_id', $module->tasks()->select('tasques.id'))->orderBy('id')->firstOrFail();
         $this->check->update(['es_actiu' => true]);
 

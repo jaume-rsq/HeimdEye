@@ -44,7 +44,7 @@ trait ManagesStudentPanel
         return Action::make('student')
             ->slideOver()
             ->modalWidth('5xl')
-            ->modalHeading(fn (array $arguments) => ($s = $this->panelStudent($arguments)) ? sprintf('%02d · %s', $s->num_taula, $s->nom_complet) : 'Alumne')
+            ->modalHeading(fn (array $arguments) => ($s = $this->panelStudent($arguments)) ? $s->label() : 'Alumne')
             ->modalDescription(fn (array $arguments) => ($s = $this->panelStudent($arguments)) ? "{$s->usuari} · ".trim("{$this->module->codi} {$this->module->nom}") : null)
             ->modalContent(fn (array $arguments) => view('filament.partials.inventory-student', ['studentId' => (int) ($arguments['alumne'] ?? 0)]))
             ->modalSubmitAction(false)

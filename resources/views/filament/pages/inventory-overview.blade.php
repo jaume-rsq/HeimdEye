@@ -2,7 +2,7 @@
     @include('filament.partials.inventory-styles')
     @php
         $grid = $this->grid;
-        $hidden = ['usuari', 'nom_complet', 'num_taula'];
+        $hidden = ['usuari', 'nom_complet', 'ordre'];
         // Columnes de variables, agrupades per prefix: [nom, etiqueta del grup si és la primera del grup].
         $columns = [];
         foreach ($grid['groups'] ?? [] as $label => $names) {
@@ -85,7 +85,7 @@
                             @php
                                 $student = $row['student'];
                                 $haystack = mb_strtolower(implode(' ', [
-                                    $student->usuari, $student->nom_complet, sprintf('%02d', $student->num_taula),
+                                    $student->usuari, $student->nom_complet, $student->orderLabel(),
                                     ...array_map(fn ($h) => $h['nom'].' '.$h['adreca'], $row['hosts']),
                                     ...array_map(fn ($v) => $v['valor'], $row['vars']),
                                 ]));
@@ -96,7 +96,7 @@
                                 wire:click="mountAction('student', { alumne: {{ $student->id }} })"
                             >
                                 <td class="fix">
-                                    <strong>{{ sprintf('%02d', $student->num_taula) }}</strong> · {{ $student->usuari }}
+                                    <strong>{{ $student->orderLabel() }}</strong> · {{ $student->usuari }}
                                     @if ($row['problemes'])
                                         <span class="chip bad" style="margin-left: .4rem">{{ $row['problemes'] }}</span>
                                     @endif

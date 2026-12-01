@@ -34,8 +34,8 @@ class RunActionCommand extends Command
             ->where('es_actiu', true)
             ->when($this->option('student'), fn ($q, $keys) => $q->where(fn ($q) => $q
                 ->whereIn('usuari', $keys)
-                ->orWhereIn('num_taula', array_filter($keys, 'ctype_digit'))))
-            ->orderBy('num_taula')
+                ->orWhereIn('ordre', array_filter($keys, 'ctype_digit'))))
+            ->orderBy('ordre')
             ->get();
 
         $params = [];

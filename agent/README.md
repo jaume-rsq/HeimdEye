@@ -77,11 +77,11 @@ activa; si han caducat, les crides `aws` fallen.
 ### Variables de l'alumne al codi
 
 El codi (acció o check) rep les variables de l'alumne com a variables d'entorn `HE_*`: entre altres,
-`HE_USUARI`, `HE_NOM_COMPLET`, `HE_NUM_TAULA` (dos dígits) i `HE_X`, a més de les variables de mòdul.
+`HE_USUARI`, `HE_NOM_COMPLET`, `HE_ORDRE` (dos dígits) i `HE_X`, a més de les variables de mòdul.
 Serveixen per personalitzar l'script, p. ex. filtrar els recursos d'AWS per una etiqueta de taula:
 
 ```sh
-aws ec2 describe-instances --filters "Name=tag:taula,Values=$HE_NUM_TAULA"
+aws ec2 describe-instances --filters "Name=tag:taula,Values=$HE_ORDRE"
 ```
 
 ## Notes

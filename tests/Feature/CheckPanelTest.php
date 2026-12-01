@@ -53,7 +53,7 @@ class CheckPanelTest extends TestCase
 
         $this->module = Module::where('codi', '9991')->firstOrFail();
         $this->teacher = User::create(['nom' => 'Prof', 'email' => 'prof@example.com', 'password' => 'secret', 'rol' => Role::Teacher, 'es_actiu' => true]);
-        $this->teacher->modules()->attach($this->module);
+        $this->teacher->teach($this->module);
     }
 
     private function task(): Task
@@ -80,7 +80,7 @@ class CheckPanelTest extends TestCase
 
     private function students()
     {
-        return $this->module->students()->where('es_actiu', true)->orderBy('num_taula')->get();
+        return $this->module->students()->where('es_actiu', true)->orderBy('ordre')->get();
     }
 
     public function test_pages_open(): void
@@ -270,7 +270,7 @@ class CheckPanelTest extends TestCase
 
     public function test_verify_now_records_like_the_nightly_run(): void
     {
-        $check = $this->check('echo "taula $HE_NUM_TAULA"');
+        $check = $this->check('echo "taula $HE_ORDRE"');
         $student = $this->students()->first();
 
         $batch = app(CheckRunner::class)->launch($check, collect([$student]), $this->teacher);

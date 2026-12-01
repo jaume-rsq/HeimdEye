@@ -87,7 +87,7 @@ trait QueuesEditorTests
      */
     private function queueTests(string $title, array $studentIds, callable $job): void
     {
-        $students = Student::whereKey($studentIds)->orderBy('num_taula')->get();
+        $students = Student::whereKey($studentIds)->orderBy('ordre')->get();
         try {
             Demo::consumeRuns(auth()->user(), $students->count());
         } catch (InvalidArgumentException $e) {
@@ -103,7 +103,7 @@ trait QueuesEditorTests
             $rows[] = [
                 'clau' => $key,
                 'titol' => $title,
-                'alumne' => sprintf('%02d · %s', $student->num_taula, $student->nom_complet),
+                'alumne' => $student->label(),
                 'estat' => 'en cua',
                 'color' => RunEditorTest::hex('gray'),
                 'resum' => null,

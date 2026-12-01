@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\Executor;
+use App\Enums\HostSystem;
 use App\Enums\Level;
 use App\Enums\SecretType;
 use App\Models\HostType;
@@ -37,16 +38,16 @@ class HostsSeeder extends Seeder
         ];
 
         $types = [
-            ['nom' => 'pve', 'grup_ansible' => 'pve', 'nom_host' => 'pve{{num_taula}}-{{usuari}}', 'adreca' => '{{ip_pve}}'],
-            ['nom' => 'router', 'grup_ansible' => 'vm_router', 'nom_host' => 'router{{num_taula}}', 'adreca' => '{{ip_router}}'],
-            ['nom' => 'dns', 'grup_ansible' => 'vm_dns_bind', 'nom_host' => 'dns{{num_taula}}', 'adreca' => '{{ip_dns}}'],
+            ['nom' => 'pve', 'sistema' => HostSystem::Linux, 'grup_ansible' => 'pve', 'nom_host' => 'pve{{ordre}}-{{usuari}}', 'adreca' => '{{ip_pve}}'],
+            ['nom' => 'router', 'grup_ansible' => 'vm_router', 'nom_host' => 'router{{ordre}}', 'adreca' => '{{ip_router}}'],
+            ['nom' => 'dns', 'sistema' => HostSystem::Linux, 'grup_ansible' => 'vm_dns_bind', 'nom_host' => 'dns{{ordre}}', 'adreca' => '{{ip_dns}}'],
             [
-                'nom' => 'dnswin', 'grup_ansible' => 'vm_dns_windows', 'nom_host' => 'dnswin{{num_taula}}', 'adreca' => '{{ip_dnswin}}',
+                'nom' => 'dnswin', 'sistema' => HostSystem::Windows, 'grup_ansible' => 'vm_dns_windows', 'nom_host' => 'dnswin{{ordre}}', 'adreca' => '{{ip_dnswin}}',
                 'secret_acces_id' => $windows->id,
                 'variables_connexio' => $winrm,
             ],
             [
-                'nom' => 'estacio', 'grup_ansible' => 'estacio_windows', 'nom_host' => 'estacio{{num_taula}}', 'adreca' => '{{ip_estacio}}',
+                'nom' => 'estacio', 'sistema' => HostSystem::Windows, 'grup_ansible' => 'estacio_windows', 'nom_host' => 'estacio{{ordre}}', 'adreca' => '{{ip_estacio}}',
                 'secret_acces_id' => $windows->id,
                 'variables_connexio' => $winrm,
             ],

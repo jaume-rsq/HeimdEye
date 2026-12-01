@@ -16,6 +16,7 @@ use App\Models\Module;
 use App\Models\Student;
 use App\Support\ConnectionTester;
 use App\Support\InventoryGrid;
+use App\Support\Library;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -111,8 +112,8 @@ class InventoryOverview extends Page
         }
         // Un alumne a l'enllaç porta el seu grup.
         $linkedStudent = $this->alumne ? Student::find($this->alumne) : null;
-        if ($linkedStudent?->grup_id && $this->groups()->has($linkedStudent->grup_id)) {
-            $this->grup = $linkedStudent->grup_id;
+        if ($linkedStudent && ($group = $linkedStudent->groups->first(fn ($g) => $this->groups()->has($g->id)))) {
+            $this->grup = $group->id;
         }
         $this->ensureGroup();
         if ($this->modul !== 0 && ($this->modul === null || ! $this->modules()->has($this->modul))) {
@@ -181,14 +182,17 @@ class InventoryOverview extends Page
     #[Computed]
     public function courses(): Collection
     {
-        return AcademicYear::regular()->orderByDesc('data_inici')->pluck('nom', 'id');
+        // El curs Biblioteca hi surt per als seus mòduls d'aula, només per a qui en gestiona els equips.
+        return AcademicYear::query()
+            ->when(! Library::canManagePeople(auth()->user()), fn ($q) => $q->where('es_biblioteca', false))
+            ->orderBy('es_biblioteca')->orderByDesc('data_inici')->pluck('nom', 'id');
     }
 
-    /** Mòduls del curs triat (amb un grup, els que hi tenen algun alumne). */
+    /** Mòduls del curs triat (amb un grup, els que hi tenen algun alumne). La biblioteca no hi és. */
     #[Computed]
     public function modules(): Collection
     {
-        return Module::query()
+        return Module::query()->regular()
             ->when($this->curs, fn ($q) => $q->where('curs_id', $this->curs))
             ->withGroup($this->grup)
             ->orderBy('codi')
@@ -201,7 +205,7 @@ class InventoryOverview extends Page
     {
         $grid = $this->module ? app(InventoryGrid::class)->build($this->module) : null;
         if ($grid && $this->grup) {
-            $grid['rows'] = array_values(array_filter($grid['rows'], fn (array $row) => $row['student']->grup_id === $this->grup));
+            $grid['rows'] = array_values(array_filter($grid['rows'], fn (array $row) => $row['student']->groups->contains('id', $this->grup)));
         }
 
         return $grid;
@@ -222,9 +226,9 @@ class InventoryOverview extends Page
             ->when($typeId, fn ($types) => $types->where('id', $typeId), fn ($types) => $types->reject->isUnique())
             ->values();
         $students = $module->students()->where('es_actiu', true)
-            ->when($this->grup, fn ($q) => $q->where('grup_id', $this->grup))
+            ->when($this->grup, fn ($q) => $q->inGroup($this->grup))
             ->when($studentId, fn ($q) => $q->whereKey($studentId))
-            ->orderBy('num_taula')
+            ->orderBy('ordre')
             ->get();
         if ($types->isEmpty()) {
             return;

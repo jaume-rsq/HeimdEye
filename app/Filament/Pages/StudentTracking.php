@@ -113,8 +113,8 @@ class StudentTracking extends Page
             $this->curs = $linked->curs_id;
         }
         $this->ensureYear();
-        if ($linked && $linked->grup_id !== null && $this->groups()->contains('id', $linked->grup_id)) {
-            $this->grup = $linked->grup_id;
+        if ($linked && ($group = $linked->groups->first(fn ($g) => $this->groups()->contains('id', $g->id)))) {
+            $this->grup = $group->id;
         }
         $this->ensureGroup();
         $modules = $this->modules();
@@ -247,7 +247,7 @@ class StudentTracking extends Page
         /** @var User $user */
         $user = Auth::user();
         $current = AcademicYear::where('es_actual', true)->value('id');
-        $query = ($user->isAdmin() ? Module::query() : $user->modules())->regular();
+        $query = ($user->isAdmin() ? Module::query() : $user->visibleModules())->regular();
 
         return $query->with('academicYear')->get()
             ->sortBy(fn (Module $m) => [$m->curs_id === $current ? 0 : 1, $m->codi, $m->nom])
@@ -274,11 +274,11 @@ class StudentTracking extends Page
             return collect();
         }
 
-        return Student::query()
-            ->whereHas('modules', fn ($q) => $q->whereKey($this->modul))
-            ->when($this->grup, fn ($q) => $q->where('grup_id', $this->grup))
-            ->orderByDesc('es_actiu')->orderBy('num_taula')->orderBy('nom_complet')
-            ->get();
+        // Els avaluats del mòdul: alumnes, i professors amb entorn (variables o agent).
+        return Module::find($this->modul)?->students()
+            ->when($this->grup, fn ($q) => $q->inGroup($this->grup))
+            ->orderByDesc('es_actiu')->orderBy('ordre')->orderBy('nom_complet')
+            ->get() ?? collect();
     }
 
     #[Computed]
@@ -316,11 +316,13 @@ class StudentTracking extends Page
     {
         return $this->studentModules()->where('id', $this->modul)->map(function (Module $module) {
             // La posició, respecte al grup-classe triat (a la vista de l'alumne, el seu).
-            $group = $this->readonly() ? $this->student()?->grup_id : $this->grup;
+            $group = $this->readonly()
+                ? $this->student()?->groups()->whereHas('students.modules', fn ($q) => $q->whereKey($module->id))->value('grups.id')
+                : $this->grup;
             $board = app(Leaderboard::class)->build($module, groupId: $group);
             $row = collect($board['rows'])->firstWhere('student.id', $this->alumne);
             $last = $this->student()->runs()
-                ->whereIn('check_id', Check::whereIn('tasca_id', $module->tasks()->select('tasques.id'))->select('id'))
+                ->whereIn('check_id', Check::whereIn('tasca_id', $module->tasks()->select('tasques.id'))->withoutIncidents()->select('id'))
                 ->max('data_execucio');
 
             return ['module' => $module, 'board' => $board, 'row' => $row, 'alumnes' => count($board['rows']), 'darrera_execucio' => $last];
@@ -342,7 +344,7 @@ class StudentTracking extends Page
 
         return app(StudentProgress::class)->build($this->student(), $this->module(), [
             'bloc' => $this->bloc, 'tasca' => $this->tasca, 'estat' => $this->estat, 'obligatoris' => $this->obligatoris,
-        ]);
+        ], studentView: $this->readonly());
     }
 
     /** Ordena per una columna; un segon clic en canvia el sentit. Posició torna a l'ordre agrupat. */
@@ -463,8 +465,17 @@ class StudentTracking extends Page
             ->when($checkId, fn ($q) => $q->whereKey($checkId))
             ->when($taskId, fn ($q) => $q->where('tasca_id', $taskId))
             ->when($blockId, fn ($q) => $q->whereIn('tasca_id', Task::where('bloc_id', $blockId)->select('id')))
+            // Una tasca, un bloc o el mòdul sencer: sense els d'incidència, que es llancen d'un en un.
+            ->when(! $checkId, fn ($q) => $q->withoutIncidents())
             ->with('currentVersion')
             ->get();
+
+        if ($checks->isEmpty() && ! $checkId) {
+            Notification::make()->warning()->title('No hi ha cap check per verificar')
+                ->body('Els checks d\'incidència es verifiquen d\'un en un.')->send();
+
+            return;
+        }
 
         $queued = 0;
         $errors = [];
@@ -473,7 +484,7 @@ class StudentTracking extends Page
                 $this->pending[] = app(CheckRunner::class)->launch($check, collect([$student]), Auth::user())->id;
                 $queued++;
             } catch (InvalidArgumentException $e) {
-                $errors[] = "{$check->nom}: {$e->getMessage()}";
+                $errors[] = $this->verifyError($check, $e);
             }
         }
 
@@ -483,6 +494,18 @@ class StudentTracking extends Page
             ->body($errors ? implode("\n", $errors) : 'La pàgina es posa al dia sola a mesura que acaben.')
             ->send();
         unset($this->table, $this->progress, $this->cards);
+    }
+
+    /** El text de l'avís quan un check no es pot llançar. */
+    protected function verifyError(Check $check, InvalidArgumentException $e): string
+    {
+        return "{$check->nom}: {$e->getMessage()}";
+    }
+
+    /** Minuts que l'alumne ha d'esperar entre dues verificacions d'aquest check (per als textos). */
+    public function verifyEveryMinutes(Check $check): int
+    {
+        return 0;
     }
 
     /** Cada pocs segons mentre hi ha verificacions en marxa: torna a llegir els resultats. */
@@ -621,6 +644,6 @@ class StudentTracking extends Page
     /** @return Collection<int, Check> */
     private function blockChecks(?Block $block): Collection
     {
-        return $block ? Check::whereIn('tasca_id', $block->tasks()->reorder()->select('id'))->with('task.block')->get() : collect();
+        return $block ? Check::whereIn('tasca_id', $block->tasks()->reorder()->select('id'))->withoutIncidents()->with('task.block')->get() : collect();
     }
 }

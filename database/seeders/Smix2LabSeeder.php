@@ -71,8 +71,11 @@ class Smix2LabSeeder extends Seeder
         $count = max(1, min(count(self::STUDENTS), (int) config('heimdeye.lab.students', 2)));
         $students = collect(array_slice(self::STUDENTS, 0, $count))->map(fn (array $s) => Student::updateOrCreate(
             ['curs_id' => $year->id, 'usuari' => $s[1]],
-            ['cicle_id' => $cycle->id, 'grup_id' => $group->id, 'nom_complet' => $s[2], 'alies' => strtok($s[2], ' '), 'num_taula' => $s[0], 'x' => 20 + $s[0], 'es_actiu' => true],
+            ['cicle_id' => $cycle->id, 'nom_complet' => $s[2], 'alies' => strtok($s[2], ' '), 'rol' => 'alumne', 'ordre' => $s[0], 'es_actiu' => true],
         ));
+        $students->each(fn (Student $st) => $st->groups()->syncWithoutDetaching([$group->id]));
+        // La X és una variable de la persona.
+        $students->each(fn (Student $st) => $st->ownVariables()->updateOrCreate(['clau' => 'x'], ['nivell' => Level::Student, 'valor' => (string) (20 + $st->ordre)]));
 
         $module = Module::updateOrCreate(
             ['curs_id' => $year->id, 'cicle_id' => $cycle->id, 'codi' => self::MODULE],
@@ -84,7 +87,7 @@ class Smix2LabSeeder extends Seeder
             ],
         );
         $module->students()->syncWithoutDetaching($students->pluck('id'));
-        $module->teachers()->syncWithoutDetaching(User::where('rol', 'admin')->pluck('id'));
+        User::where('es_admin', true)->get()->each(fn (User $u) => $module->addTeacher($u));
 
         $this->inventory($module);
         $this->network($module);

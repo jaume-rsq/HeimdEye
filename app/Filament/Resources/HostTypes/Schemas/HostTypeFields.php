@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\HostTypes\Schemas;
 
+use App\Enums\HostSystem;
 use App\Models\Variable;
 use Closure;
 use Filament\Forms\Components\Field;
@@ -24,12 +25,16 @@ class HostTypeFields
         return [
             TextInput::make('nom')->required()->live(onBlur: true)->helperText('pve, router, dns...'),
             TextInput::make('grup_ansible')->label('Grup Ansible')->required()->regex(Variable::KEY_RULE),
+            Select::make('sistema')
+                ->options(HostSystem::class)
+                ->placeholder('Cap')
+                ->helperText('Les accions i els checks de la biblioteca que diuen un sistema només es poden llançar en equips d\'aquest sistema (o sense).'),
             Toggle::make('es_unic')
                 ->label('Equip únic')
                 ->helperText('Un sol equip per a tothom (p. ex. el servidor Zabbix). Si no, un per alumne.')
                 ->inline(false)
                 ->live(),
-            TextInput::make('nom_host')->label('Nom de host')->required()->live(onBlur: true)->helperText('Plantilla: pve{{num_taula}}-{{usuari}}'),
+            TextInput::make('nom_host')->label('Nom de host')->required()->live(onBlur: true)->helperText('Plantilla: pve{{ordre}}-{{usuari}}'),
             TextInput::make('adreca')->label('Adreça')->required()->live(onBlur: true)->helperText('Plantilla: {{ip_pve}}'),
             Select::make('secret_acces_id')
                 ->label('Accés')

@@ -14,6 +14,7 @@ use App\Runner\AgentEditorTests;
 use App\Runner\CheckRunner;
 use App\Runner\CommandPreview;
 use App\Runner\ContextBuilder;
+use App\Runner\HostsRewriter;
 use App\Runner\Params;
 use App\Support\Library;
 use App\Support\VariableResolver;
@@ -103,7 +104,7 @@ class RunEditorTest implements ShouldQueue
         $action = (new Action)->forceFill($this->action);
         $action->exists = $this->action['id'] !== null;
         if ($action->executor === Executor::Agent) {
-            return app(AgentEditorTests::class)->enqueue($this->key, 'accio', $action->module, $student, $this->version['codi'] ?? '', (int) ($this->version['temps_max_seg'] ?? 60), $this->params);
+            return app(AgentEditorTests::class)->enqueue($this->key, 'accio', $action->module, $student, HostsRewriter::forLaunch(Executor::Agent, $this->version['codi'] ?? '', $this->hostTypes), (int) ($this->version['temps_max_seg'] ?? 60), $this->params);
         }
         $run = app(ActionRunner::class)->runFor($action, new ActionVersion($this->version), $student, $this->hostTypes, $this->params, $this->checkMode);
 

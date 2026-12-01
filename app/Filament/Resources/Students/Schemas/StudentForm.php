@@ -2,10 +2,11 @@
 
 namespace App\Filament\Resources\Students\Schemas;
 
-use App\Enums\Role;
+use App\Enums\MemberRole;
 use App\Models\AcademicYear;
 use App\Models\Group;
 use App\Models\Student;
+use App\Support\Library;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -13,9 +14,11 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rules\Unique;
 
 class StudentForm
 {
@@ -27,35 +30,54 @@ class StudentForm
                 Section::make('Dades')
                     ->columns(3)
                     ->schema([
+                        Select::make('rol')
+                            ->label('Rol')
+                            ->options(MemberRole::options())
+                            ->default(MemberRole::Student->value)
+                            ->required()
+                            ->selectablePlaceholder(false)
+                            ->helperText('Rol en aquest curs. Els professors només surten al Seguiment si tenen entorn (variables o agent), i mai al leaderboard.'),
                         TextInput::make('usuari')->required()->maxLength(255),
                         TextInput::make('nom_complet')->label('Nom complet')->required()->maxLength(255),
+                        TextInput::make('ordre')->label('Ordre')->numeric()->minValue(0)
+                            ->helperText('Ordena les llistes («03 · Nom»). A les plantilles, {{ ordre }} (amb dues xifres: 03).'),
                         TextInput::make('alies')->label('Àlies')->helperText('Nom al leaderboard públic.')->maxLength(255),
-                        TextInput::make('num_taula')->label('Taula')->numeric()->minValue(0)->helperText('Pot ser 0 (p. ex. la taula del professor).'),
-                        TextInput::make('x')->label('X')->numeric()->minValue(0)->helperText('Índex de xarxa: 172.X / 10.X.'),
                         Toggle::make('es_actiu')->label('Actiu')->default(true)->inline(false),
                         Select::make('usuari_id')
                             ->label('Usuari (accés)')
-                            ->relationship('user', 'email', fn (Builder $query) => $query->where('rol', Role::Student))
+                            ->relationship('user', 'email')
                             ->searchable()
                             ->preload()
-                            ->unique(ignoreRecord: true)
-                            ->helperText('Usuari amb rol alumne que entra a /alumne amb aquesta fitxa. L\'importador l\'enllaça sol.'),
+                            ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule, Get $get) => $rule->where('curs_id', $get('curs_id')))
+                            ->validationMessages(['unique' => 'Aquest usuari ja té fitxa en aquest curs.'])
+                            ->helperText('Usuari que entra amb aquesta fitxa (un per curs). L\'importador l\'enllaça sol.'),
                         Select::make('curs_id')
                             ->label('Curs')
-                            ->relationship('academicYear', 'nom')
+                            ->relationship('academicYear', 'nom', fn (Builder $query) => Library::canManagePeople(auth()->user()) ? $query : $query->where('es_biblioteca', false))
                             ->default(fn () => AcademicYear::where('es_actual', true)->value('id'))
                             ->required()
-                            ->live(),
+                            ->live()
+                            ->afterStateUpdated(fn (Set $set) => $set('groups', [])),
                         Select::make('cicle_id')->label('Cicle')->relationship('cycle', 'codi')->required(),
-                        Select::make('grup_id')
-                            ->label('Grup')
-                            ->options(fn (Get $get) => Group::where('curs_id', $get('curs_id'))->orderBy('codi')->get()->mapWithKeys(fn (Group $g) => [$g->id => $g->label()]))
+                        Select::make('groups')
+                            ->label('Grups')
+                            ->relationship('groups', 'codi', modifyQueryUsing: fn (Builder $query, Get $get) => $query->where('curs_id', $get('curs_id'))->orderBy('codi'))
+                            ->getOptionLabelFromRecordUsing(fn (Group $g) => $g->label())
+                            ->multiple()
+                            ->preload()
                             ->placeholder('Cap')
-                            ->helperText('Grup-classe del curs (Administració → Grups).'),
-                        Select::make('modules')->label('Mòduls')
+                            ->helperText('Grups-classe del curs (Administració → Grups). Un repetidor amb mòduls de 1r i de 2n pot ser a tots dos.'),
+                        Select::make('modules')->label('Mòduls propis')
                             // Només id i nom: amb moduls.* el "select distinct" falla a Postgres per la columna json.
                             ->relationship('modules', 'nom', fn (Builder $query) => $query->select('moduls.id', 'moduls.nom'))
-                            ->multiple()->preload(),
+                            ->multiple()->preload()
+                            ->helperText('Alumne: hi està matriculat. Professor: l\'imparteix i el pot editar.'),
+                        Select::make('readModules')->label('Mòduls aliens (lectura)')
+                            ->relationship('readModules', 'nom', fn (Builder $query) => $query->select('moduls.id', 'moduls.nom'))
+                            ->multiple()->preload()
+                            ->rule(fn (Get $get) => fn (string $attribute, $value, \Closure $fail) => array_intersect((array) $value, (array) $get('modules'))
+                                ? $fail('Un mòdul no pot ser propi i alien alhora.') : null)
+                            ->helperText('Es poden veure però no editar. Per coordinar-se amb altres professors.'),
                     ]),
                 Section::make('Agent')
                     ->description('L\'alumne instal·la l\'agent a la seva instància amb aquesta comanda. El token el genera i el revoca el professor amb els botons de dalt; no es mostra sol.')
@@ -80,7 +102,7 @@ class StudentForm
                                 ->implode("\n")),
                     ]),
                 Section::make('Variables pròpies')
-                    ->description('Tapen les globals i les derivades del mòdul amb el mateix nom. Serveixen per a les excepcions d\'un alumne. Què rep l\'alumne i d\'on surt es veu al botó Inventari.')
+                    ->description('Parelles clau-valor de la persona en aquest curs (per exemple, x). Tapen les globals i les del mòdul amb el mateix nom. Què rep i d\'on surt es veu al botó Inventari.')
                     ->schema([
                         KeyValue::make('variables')
                             // Són a la taula de variables, no a les columnes de l'alumne.

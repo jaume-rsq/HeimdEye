@@ -32,7 +32,7 @@ class OwnVariablesTest extends TestCase
         parent::setUp();
 
         $this->module = Module::where('codi', '9991')->firstOrFail();
-        $this->student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $this->student = $this->module->students()->orderBy('ordre')->firstOrFail();
     }
 
     public function test_student_variables_are_rows_that_follow_the_array(): void
@@ -53,11 +53,11 @@ class OwnVariablesTest extends TestCase
     public function test_host_type_variables_are_rows_and_ansible_gets_them_typed(): void
     {
         $type = $this->module->hostTypes()->create([
-            'nom' => 'web', 'grup_ansible' => 'web', 'nom_host' => 'web{{num_taula}}', 'adreca' => '{{ip_pve}}',
-            'variables_connexio' => ['ansible_port' => 2222, 'ansible_become' => true, 'web_root' => '/srv/u{{num_taula}}', 'codi' => '007'],
+            'nom' => 'web', 'grup_ansible' => 'web', 'nom_host' => 'web{{ordre}}', 'adreca' => '{{ip_pve}}',
+            'variables_connexio' => ['ansible_port' => 2222, 'ansible_become' => true, 'web_root' => '/srv/u{{ordre}}', 'codi' => '007'],
         ]);
         $this->assertSame(
-            ['ansible_port' => '2222', 'ansible_become' => 'true', 'web_root' => '/srv/u{{num_taula}}', 'codi' => '007'],
+            ['ansible_port' => '2222', 'ansible_become' => 'true', 'web_root' => '/srv/u{{ordre}}', 'codi' => '007'],
             Variable::where('tipus_equip_id', $type->id)->where('nivell', Level::HostType)->orderBy('id')->pluck('valor', 'clau')->all(),
         );
 

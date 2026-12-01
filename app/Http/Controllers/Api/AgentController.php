@@ -8,11 +8,14 @@ use App\Models\ActionRun;
 use App\Models\AgentEditorTest;
 use App\Models\AgentInstance;
 use App\Models\AgentTask;
+use App\Models\Check;
 use App\Models\ConsoleSession;
 use App\Models\Student;
 use App\Runner\AgentEditorTests;
 use App\Runner\AgentResult;
+use App\Runner\AgentWork;
 use App\Runner\CheckResult;
+use App\Runner\CheckRunner;
 use App\Runner\ResultRecorder;
 use App\Support\IncidentMask;
 use Illuminate\Http\JsonResponse;
@@ -234,7 +237,10 @@ class AgentController
             'failed' => $exit === 0 ? 0 : 1,
             'sortida' => AgentResult::maskedOutput($output, $run->mascara_agent ?? []),
             'data_fi' => now(),
+            ...AgentWork::CLEARED,
         ]);
+        $this->heartbeat($run->instancia_id);
+        $this->verify($run);
 
         return response()->json(['ok' => true]);
     }
@@ -251,6 +257,7 @@ class AgentController
             return response()->json(['error' => 'La feina no existeix o ja no espera resultat'], 409);
         }
 
+        $this->heartbeat($test->instancia_id);
         $this->editorTests->record(
             $test,
             (int) $data['exit_code'],
@@ -283,7 +290,8 @@ class AgentController
         )->masked($feina->mascara_agent ?? []);
 
         $this->recorder->record($feina->batch, $feina->check, $student, $result, $feina->checkVersion);
-        $feina->update(['estat' => 'feta']);
+        $feina->update(['estat' => 'feta', ...AgentWork::CLEARED]);
+        $this->heartbeat($feina->instancia_id);
         $feina->batch->refreshTotals();
 
         return response()->json(['ok' => true]);
@@ -331,7 +339,7 @@ class AgentController
             ->whereNull('recollit_a')
             ->whereNotNull('caduca_a')
             ->where('caduca_a', '<=', now())
-            ->update(['estat' => ActionStatus::Caducada, 'data_fi' => now()]);
+            ->update(['estat' => ActionStatus::Caducada, 'data_fi' => now(), ...AgentWork::CLEARED]);
 
         AgentTask::query()
             ->where('estat', 'pendent')
@@ -361,8 +369,40 @@ class AgentController
             new CheckResult(CheckStatus::Unavailable, 'Cap instància no ha recollit el check a temps'),
             $feina->checkVersion,
         );
-        $feina->update(['estat' => 'caducada']);
+        $feina->update(['estat' => 'caducada', ...AgentWork::CLEARED]);
         $feina->batch->refreshTotals();
+    }
+
+    /** Un resultat també és senyal de vida: l'agent no fa long poll mentre executa una feina. */
+    private function heartbeat(?int $instanceId): void
+    {
+        if ($instanceId !== null) {
+            AgentInstance::whereKey($instanceId)->update(['darrer_batec' => now()]);
+        }
+    }
+
+    /**
+     * Quan l'agent ha tornat el resultat de tots els rols d'una acció per a un alumne, llança els
+     * checks de verificació de l'acció (com fa RunAction amb els altres executors).
+     */
+    private function verify(ActionRun $run): void
+    {
+        if ($run->execucio_verificacio_id === null) {
+            return;
+        }
+        $pending = ActionRun::query()
+            ->where('execucio_id', $run->execucio_id)
+            ->where('alumne_id', $run->alumne_id)
+            ->where('estat', ActionStatus::Pendent)
+            ->exists();
+        if ($pending) {
+            return;
+        }
+
+        $ids = $run->version?->checks_verificacio ?? [];
+        foreach (Check::whereIn('id', $ids)->get() as $check) {
+            app(CheckRunner::class)->dispatchInto($run->verificationBatch, $check, $run->student, $run->triggeredBy);
+        }
     }
 
     private function student(Request $request): Student

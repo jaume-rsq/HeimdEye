@@ -15,7 +15,8 @@ use Illuminate\Support\Str;
 
 /**
  * Desa una execució al log (amb la versió que s'ha executat) i actualitza l'estat del check per a
- * l'alumne (i les incidències que en depenen). Una execució omesa només queda al log: l'estat, les dates i els punts no canvien.
+ * l'alumne (i les incidències que en depenen). Una execució omesa, o d'un check de la biblioteca,
+ * només queda al log: l'estat, les dates i els punts no canvien.
  */
 class ResultRecorder
 {
@@ -37,7 +38,8 @@ class ResultRecorder
                 'data_execucio' => $now,
             ]);
 
-            if ($result->status === CheckStatus::Skipped) {
+            // Un check de la biblioteca només informa: ni estat de l'alumne, ni punts, ni dates.
+            if ($result->status === CheckStatus::Skipped || $check->module?->isLibrary()) {
                 return $run;
             }
 

@@ -27,7 +27,7 @@ class InventoryGrid
     public function build(Module $module, ?Collection $students = null): array
     {
         $types = $module->visibleHostTypes();
-        $students ??= $module->students()->where('es_actiu', true)->with(['user', 'ownVariables'])->orderBy('num_taula')->get();
+        $students ??= $module->students()->where('es_actiu', true)->with(['user', 'ownVariables'])->orderBy('ordre')->get();
 
         $globals = $this->resolver->common($module);
         $globalHosts = $types->filter->isUnique()->map(fn (HostType $t) => ['tipus' => $t, ...$this->host($t, $globals)])->values()->all();
@@ -107,7 +107,7 @@ class InventoryGrid
     ];
 
     /** Camps fixos de l'alumne, que sempre surten primer. */
-    private const FIELDS = ['usuari', 'nom_complet', 'num_taula', 'x', 'email'];
+    private const FIELDS = ['usuari', 'nom_complet', 'ordre', 'x', 'email'];
 
     /**
      * Agrupa els noms de variable per prefix (xarxa_, ip_, nom_, num_), ordenats dins de cada grup.

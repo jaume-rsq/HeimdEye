@@ -17,6 +17,11 @@ Schedule::command('heimdeye:agent-prune')
     ->everyMinute()
     ->withoutOverlapping();
 
+// Desplegaments: tornen a llançar l'acció als alumnes que encara no estan bé.
+Schedule::command('heimdeye:deployments')
+    ->everyMinute()
+    ->withoutOverlapping();
+
 if (config('heimdeye.demo.enabled')) {
     Schedule::command('heimdeye:demo-cleanup')->hourly();
 }
