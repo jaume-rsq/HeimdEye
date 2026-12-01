@@ -6,18 +6,23 @@ use App\Enums\ActionStatus;
 use App\Enums\Executor;
 use App\Filament\Forms\RowPicker;
 use App\Filament\Resources\Actions\ActionResource;
+use App\Filament\Resources\Deployments\DeploymentResource;
 use App\Models\Action as ActionModel;
 use App\Models\HostType;
 use App\Models\Student;
 use App\Runner\ActionRunner;
 use App\Runner\AgentEditorTests;
 use App\Runner\CodeValidator;
+use App\Runner\DeploymentRunner;
 use App\Support\ActionSummary;
 use App\Support\VariableResolver;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Fieldset;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
@@ -59,14 +64,24 @@ class LaunchAction
             })
             ->modalSubmitActionLabel($simulate ? 'Simular' : 'Executar')
             ->modalWidth('4xl')
-            ->schema(fn (ActionModel $record) => self::schema($record, $record->currentVersion?->parametres ?? [], $record->currentVersion?->codi ?? ''))
+            ->schema(fn (ActionModel $record) => [
+                ...self::schema($record, $record->currentVersion?->parametres ?? [], $record->currentVersion?->codi ?? ''),
+                ...($simulate ? [] : self::deploymentFields()),
+            ])
             ->fillForm(fn (ActionModel $record) => [
                 ...self::fill($record->currentVersion?->parametres ?? []),
+                ...($simulate ? [] : ['desplegar' => false, ...DeploymentFields::fill()]),
                 ...($outdated ? ['alumnes' => array_map('strval', ActionSummary::outdatedStudentIds($record))] : []),
             ])
             ->action(function (ActionModel $record, array $data, Action $action) use ($simulate) {
                 $version = $record->currentVersion;
                 $given = self::givenParams($version->parametres ?? [], $data);
+
+                if (! $simulate && ($data['desplegar'] ?? false)) {
+                    self::startDeployment($record, $data, $given, $action);
+
+                    return;
+                }
 
                 try {
                     $students = Student::whereKey(array_map('intval', $data['alumnes']))->orderBy('num_taula')->get();
@@ -91,6 +106,52 @@ class LaunchAction
 
                 $action->redirect(ActionResource::getUrl('runs', ['record' => $record, ...($simulate ? ['simulacio' => 1] : [])]));
             });
+    }
+
+    /**
+     * Casella «Fins que tots estiguin bé»: en lloc d'executar un cop, crea un desplegament que va
+     * reintentant els alumnes que no estan bé, cada interval i fins al límit, amb la versió vigent.
+     *
+     * @return list<Component>
+     */
+    public static function deploymentFields(): array
+    {
+        return [
+            Toggle::make('desplegar')
+                ->label('Fins que tots estiguin bé')
+                ->helperText('Crea un desplegament: es torna a llançar sola als alumnes que fallen, amb la darrera versió de l\'acció, fins que tots estiguin bé.')
+                ->live(),
+            Fieldset::make('Desplegament')
+                ->visible(fn (Get $get) => (bool) $get('desplegar'))
+                ->columns(3)
+                ->schema(DeploymentFields::fields()),
+        ];
+    }
+
+    /** @param  array<string, string>  $given */
+    private static function startDeployment(ActionModel $record, array $data, array $given, Action $action): void
+    {
+        $students = Student::whereKey(array_map('intval', $data['alumnes']))->orderBy('num_taula')->get();
+        $minutes = DeploymentFields::minutes($data);
+        $until = DeploymentFields::until($data);
+
+        try {
+            $deployment = app(DeploymentRunner::class)->start($record, $students, $data['equips'] ?? [], $given, $minutes, $until, auth()->user());
+        } catch (InvalidArgumentException $e) {
+            Notification::make()->danger()->title($e->getMessage())->send();
+            $action->halt();
+        }
+
+        Notification::make()
+            ->success()
+            ->title('Desplegament creat per a '.$students->count().' alumnes')
+            ->body('Primer intent a la cua amb la v'.$record->currentVersion->versio.'. Els que fallin es tornaran a provar cada '.$deployment->intervalLabel().'.')
+            ->send();
+        if ($record->executor === Executor::Agent) {
+            self::warnMissingInstances($students, $record->currentVersion->codi, $record->agentExpirySeconds());
+        }
+
+        $action->redirect(DeploymentResource::getUrl('view', ['record' => $deployment]));
     }
 
     /**

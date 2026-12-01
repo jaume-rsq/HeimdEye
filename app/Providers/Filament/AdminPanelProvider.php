@@ -41,6 +41,9 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Amber,
             ])
             ->sidebarCollapsibleOnDesktop()
+            // Campaneta: avisos dels desplegaments (completat o límit assolit).
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('60s')
             ->navigationGroups([
                 NavigationGroup::make('Checks'),
                 NavigationGroup::make('Accions'),
