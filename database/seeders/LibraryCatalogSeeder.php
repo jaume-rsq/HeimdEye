@@ -9,13 +9,13 @@ use App\Support\Library;
 use Illuminate\Database\Seeder;
 
 /**
- * Catàleg d'accions de la biblioteca (curs «Biblioteca», mòdul 0000). Per ara, les de Windows;
- * les altres famílies (accés, monitoratge, xarxa...) s'hi afegiran en aquest mateix seeder.
+ * Catàleg d'accions de la biblioteca (curs «Biblioteca», mòdul 0000): Windows, Linux i Proxmox. Les altres
+ * famílies (monitoratge, xarxa...) s'hi afegiran en aquest mateix seeder.
  *
  * El codi ve de ansible/cataleg/ (revisat i validat) i va en línia. Totes les accions són genèriques:
  * porten «hosts: triar_abans_executar» (HostsRewriter::CHOOSE), que no és cap grup real. A Executar,
  * Provar i els desplegaments es trien els tipus d'equip i el codi es reescriu amb els triats; així el
- * mateix codi serveix per a SMIX, ASIX o qualsevol tipus d'equip Windows.
+ * mateix codi serveix per a SMIX, ASIX o qualsevol tipus d'equip.
  *
  * Idempotent: les accions es creen amb updateOrCreate pel nom i la versió 1 només si no en tenen cap,
  * així que tornar-lo a passar no toca el codi que ja s'hagi editat (cada edició és una versió nova).
@@ -30,19 +30,16 @@ class LibraryCatalogSeeder extends Seeder
             ?? throw new \RuntimeException('Cal algun cicle perquè existeixi la biblioteca: executa abans AcademicStructureSeeder.');
 
         $this->windows($library);
+        $this->linux($library);
+        $this->proxmox($library);
     }
 
     private function windows(Module $library): void
     {
-        $block = $library->blocks()->updateOrCreate(
-            ['numero' => 2],
-            ['titol' => 'Windows', 'posicio' => 2],
-        );
-
-        $actions = [
+        $this->seed($library, 2, 'Windows', [
             [
                 'nom' => 'Windows: instal·lar actualitzacions de qualitat',
-                'descripcio' => 'Cerca i instal·la les actualitzacions de qualitat de Windows (seguretat, crítiques, acumulatives, definicions) i reinicia si cal. Rebutja sempre les actualitzacions de versió (feature updates): per a això, l\'acció «Windows: pujar de versió». Abans de provar-la o copiar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'descripcio' => 'Cerca i instal·la les actualitzacions de qualitat de Windows (seguretat, crítiques, acumulatives, definicions) i reinicia si cal. Rebutja sempre les actualitzacions de versió (feature updates): per a això, l\'acció «Windows: pujar de versió». Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
                 'temps_max_seg' => 3600,
                 'parametres' => [
                     ['name' => 'NOMES_CERCAR', 'label' => 'Només cercar, sense instal·lar (si/no)', 'default' => 'no'],
@@ -89,7 +86,7 @@ class LibraryCatalogSeeder extends Seeder
             ],
             [
                 'nom' => 'Windows: pujar a una versió (eKB o ISO)',
-                'descripcio' => 'Puja Windows 11 a la versió indicada (per defecte 25H2, build 26200). Des de 24H2 aplica el paquet d\'habilitació (eKB) amb DISM i reinicia: és ràpid i s\'espera. Des de versions anteriors fa una actualització completa amb la ISO: l\'anàlisi de compatibilitat es fa i s\'espera, però la pujada va en segon pla (1-3 h) i l\'equip es reinicia sol. Amb el check «Windows: versió mínima» es veu quan ha acabat. Cal haver instal·lat abans les actualitzacions de qualitat. Abans de provar-la o copiar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'descripcio' => 'Puja Windows 11 a la versió indicada (per defecte 25H2, build 26200). Des de 24H2 aplica el paquet d\'habilitació (eKB) amb DISM i reinicia: és ràpid i s\'espera. Des de versions anteriors fa una actualització completa amb la ISO: l\'anàlisi de compatibilitat es fa i s\'espera, però la pujada va en segon pla (1-3 h) i l\'equip es reinicia sol. Amb el check «Windows: versió mínima» es veu quan ha acabat. Cal haver instal·lat abans les actualitzacions de qualitat. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
                 'temps_max_seg' => 3600,
                 'parametres' => [
                     ['name' => 'TARGET_BUILD', 'label' => 'Build objectiu (26200 = 25H2)', 'default' => '26200'],
@@ -384,7 +381,7 @@ class LibraryCatalogSeeder extends Seeder
             ],
             [
                 'nom' => 'Windows: engegar l\'equip amb Wake-on-LAN',
-                'descripcio' => 'Envia el paquet màgic de Wake-on-LAN a la MAC de l\'equip des del servidor i espera que respongui WinRM (port 5985). Només funciona si el servidor és a la mateixa xarxa (difusió) que l\'equip i la BIOS té WoL activat. Abans de provar-la o copiar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'descripcio' => 'Envia el paquet màgic de Wake-on-LAN a la MAC de l\'equip des del servidor i espera que respongui WinRM (port 5985). Només funciona si el servidor és a la mateixa xarxa (difusió) que l\'equip i la BIOS té WoL activat. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
                 'temps_max_seg' => 600,
                 'parametres' => [
                     ['name' => 'MAC', 'label' => 'Adreça MAC de l\'equip (aa:bb:cc:dd:ee:ff). Quan existeixi la variable d\'alumne mac_estacio, posar-hi per defecte {{mac_estacio}}', 'default' => ''],
@@ -428,7 +425,7 @@ class LibraryCatalogSeeder extends Seeder
             ],
             [
                 'nom' => 'Windows: instal·lar un programa des d\'una URL',
-                'descripcio' => 'Descarrega un instal·lador (MSI o EXE), el instal·la en silenci i comprova que el programa existeix. Si ja hi és (la ruta de comprovació existeix), no fa res. Serveix per a qualsevol programa canviant els paràmetres. Abans de provar-la o copiar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'descripcio' => 'Descarrega un instal·lador (MSI o EXE), el instal·la en silenci i comprova que el programa existeix. Si ja hi és (la ruta de comprovació existeix), no fa res. Serveix per a qualsevol programa canviant els paràmetres. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
                 'temps_max_seg' => 1800,
                 'parametres' => [
                     ['name' => 'NOM', 'label' => 'Nom del programa (només per al missatge i el fitxer temporal)', 'default' => ''],
@@ -505,7 +502,7 @@ class LibraryCatalogSeeder extends Seeder
             ],
             [
                 'nom' => 'Windows: WireGuard utilitzable per l\'alumne sense ser administrador',
-                'descripcio' => 'Instal·la WireGuard si falta, activa la interfície limitada (LimitedOperatorUI), afegeix l\'usuari de domini de l\'alumne al grup «Operadors de configuració de xarxa» i importa el túnel des del fitxer .conf que l\'alumne ha deixat a Descàrregues. Així l\'alumne pot activar i desactivar el túnel sense permisos d\'administrador. Abans de provar-la o copiar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'descripcio' => 'Instal·la WireGuard si falta, activa la interfície limitada (LimitedOperatorUI), afegeix l\'usuari de domini de l\'alumne al grup «Operadors de configuració de xarxa» i importa el túnel des del fitxer .conf que l\'alumne ha deixat a Descàrregues. Així l\'alumne pot activar i desactivar el túnel sense permisos d\'administrador. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
                 'temps_max_seg' => 900,
                 'parametres' => [
                     ['name' => 'USUARI_DOMINI', 'label' => 'Usuari de domini de l\'alumne. Quan es canviï el nom de la variable, posar-hi {{usuari_domini}}', 'default' => '{{nom_alum}}'],
@@ -633,7 +630,641 @@ class LibraryCatalogSeeder extends Seeder
                             msg: "{{ inventory_hostname }}: túnel {{ NOM_TUNEL }} preparat per a {{ USUARI_DOMINI }}."
                     YAML,
             ],
-        ];
+            [
+                'nom' => 'Windows: informe de l\'equip',
+                'descripcio' => 'Només llegeix. Mostra versió i build de Windows, nom i domini, CPU, memòria, discs i espai lliure, MAC i adreça (DHCP o manual), temps en marxa i si hi ha un reinici pendent. Serveix per veure com és un equip i per comprovar que HeimdEye hi arriba per WinRM. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 300,
+                'parametres' => [],
+                'codi' => <<<'YAML'
+                    - name: Windows - informe de l'equip
+                      hosts: triar_abans_executar
+                      gather_facts: false
+
+                      tasks:
+                        - name: Llegir l'estat de l'equip
+                          ansible.windows.win_powershell:
+                            script: |
+                              $Ansible.Changed = $false
+                              $os   = Get-CimInstance Win32_OperatingSystem
+                              $cs   = Get-CimInstance Win32_ComputerSystem
+                              $cpu  = Get-CimInstance Win32_Processor | Select-Object -First 1
+                              $cv   = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+                              $rb1  = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
+                              $rb2  = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'
+                              $nics = Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object {
+                                $ip = Get-NetIPInterface -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
+                                $addr = (Get-NetIPAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1).IPAddress
+                                "{0} MAC {1} IP {2} ({3})" -f $_.Name, $_.MacAddress, $addr, $(if ($ip.Dhcp -eq 'Enabled') { 'DHCP' } else { 'manual' })
+                              }
+                              $discs = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Used -ne $null } | ForEach-Object {
+                                "{0}: {1} GB lliures de {2} GB" -f $_.Name, [math]::Round($_.Free / 1GB, 1), [math]::Round(($_.Used + $_.Free) / 1GB, 1)
+                              }
+                              [pscustomobject]@{
+                                equip   = $cs.Name
+                                domini  = if ($cs.PartOfDomain) { $cs.Domain } else { "(grup de treball $($cs.Domain))" }
+                                windows = "$($os.Caption) $($cv.DisplayVersion) build $($cv.CurrentBuildNumber).$($cv.UBR)"
+                                cpu     = "$($cpu.Name.Trim()), $($cpu.NumberOfCores) nuclis"
+                                ram     = "{0} GB (lliure {1} GB)" -f [math]::Round($cs.TotalPhysicalMemory / 1GB, 1), [math]::Round($os.FreePhysicalMemory * 1KB / 1GB, 1)
+                                xarxa   = @($nics)
+                                discs   = @($discs)
+                                engegat = $os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm')
+                                reinici = [bool]((Test-Path $rb1) -or (Test-Path $rb2))
+                              }
+                          register: info
+
+                        - name: Informe
+                          ansible.builtin.debug:
+                            msg:
+                              - "{{ info.output[0].equip }} ({{ inventory_hostname }}): {{ info.output[0].windows }}"
+                              - "Domini: {{ info.output[0].domini }}. Engegat: {{ info.output[0].engegat }}. Reinici pendent: {{ 'sí' if info.output[0].reinici else 'no' }}"
+                              - "CPU: {{ info.output[0].cpu }}. RAM: {{ info.output[0].ram }}"
+                              - "Xarxa: {{ info.output[0].xarxa }}"
+                              - "Discs: {{ info.output[0].discs }}"
+                    YAML,
+            ],
+            [
+                'nom' => 'Windows: permetre el ping (ICMPv4) al tallafocs',
+                'descripcio' => 'Crea (o activa) una regla d\'entrada del tallafocs de Windows que permet l\'ICMPv4 (ping) des dels orígens indicats. Idempotent: si la regla ja hi és i és activa, no fa res. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 300,
+                'parametres' => [
+                    ['name' => 'ORIGEN', 'label' => 'Adreces autoritzades (Any, LocalSubnet o llista separada per comes)', 'default' => 'LocalSubnet'],
+                ],
+                'codi' => <<<'YAML'
+                    - name: Windows - permetre el ping
+                      hosts: triar_abans_executar
+                      gather_facts: false
+
+                      tasks:
+                        - name: Regla d'entrada ICMPv4
+                          ansible.windows.win_powershell:
+                            parameters:
+                              Origen: "{{ ORIGEN }}"
+                            script: |
+                              param([string]$Origen)
+                              $nom = 'HeimdEye-ICMPv4-In'
+                              $adreces = $Origen -split '\s*,\s*' | Where-Object { $_ }
+                              $regla = Get-NetFirewallRule -Name $nom -ErrorAction SilentlyContinue
+                              if ($regla) {
+                                $filtre = $regla | Get-NetFirewallAddressFilter
+                                $mateix = ($regla.Enabled -eq 'True') -and ($regla.Action -eq 'Allow') -and
+                                          (-not (Compare-Object @($filtre.RemoteAddress) @($adreces)))
+                                if ($mateix) { $Ansible.Changed = $false; return "ja existeix" }
+                                Remove-NetFirewallRule -Name $nom
+                              }
+                              New-NetFirewallRule -Name $nom -DisplayName 'HeimdEye: ping (ICMPv4)' -Direction Inbound `
+                                -Protocol ICMPv4 -IcmpType 8 -Action Allow -Profile Any -RemoteAddress $adreces | Out-Null
+                              $Ansible.Changed = $true
+                              "creada"
+                          register: regla
+
+                        - name: Resultat
+                          ansible.builtin.debug:
+                            msg: "{{ inventory_hostname }}: regla {{ regla.output[0] | default('actualitzada') }}"
+                    YAML,
+            ],
+            [
+                'nom' => 'Windows: netejar abans de capturar la imatge (FOG)',
+                'descripcio' => 'Prepara un Windows per capturar-ne la imatge. PER DEFECTE SIMULA: només llista els perfils d\'usuari antics que s\'esborrarien i l\'espai que s\'alliberaria. Amb SIMULAR=no esborra els perfils sense sessió oberta que no s\'han usat en els darrers DIES dies, la memòria cau de Windows Update, els temporals i la paperera, i redueix el magatzem de components (DISM). No toca el perfil de l\'usuari amb què entra HeimdEye. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 3000,
+                'parametres' => [
+                    ['name' => 'SIMULAR', 'label' => 'Només llistar el que s\'esborraria (si/no)', 'default' => 'si'],
+                    ['name' => 'DIES', 'label' => 'Perfils sense usar des de fa més d\'aquests dies', 'default' => '30'],
+                ],
+                'codi' => <<<'YAML'
+                    - name: Windows - netejar abans d'imatge
+                      hosts: triar_abans_executar
+                      gather_facts: false
+
+                      tasks:
+                        - name: Comprovar els paràmetres
+                          ansible.builtin.assert:
+                            that: (DIES | int) >= 1
+                            fail_msg: "DIES ha de ser un enter positiu."
+                            quiet: true
+
+                        - name: Perfils antics i espai alliberable
+                          ansible.windows.win_powershell:
+                            parameters:
+                              Dies: "{{ DIES | int }}"
+                              Excepte: "{{ ansible_user | default('') }}"
+                            script: |
+                              param([int]$Dies, [string]$Excepte)
+                              $Ansible.Changed = $false
+                              $limit = (Get-Date).AddDays(-$Dies)
+                              $nomExcepte = ($Excepte -split '\\')[-1]
+                              $perfils = Get-CimInstance Win32_UserProfile | Where-Object {
+                                -not $_.Special -and -not $_.Loaded -and $_.LastUseTime -and $_.LastUseTime -lt $limit -and
+                                (Split-Path $_.LocalPath -Leaf) -ne $nomExcepte
+                              }
+                              $llista = foreach ($p in $perfils) {
+                                $mida = (Get-ChildItem $p.LocalPath -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+                                [pscustomobject]@{ ruta = $p.LocalPath; ultim_us = $p.LastUseTime.ToString('yyyy-MM-dd'); mb = [math]::Round($mida / 1MB, 0) }
+                              }
+                              [pscustomobject]@{ perfils = @($llista); total_mb = [int](($llista | Measure-Object mb -Sum).Sum) }
+                          register: antics
+
+                        - name: Resum de la simulació
+                          ansible.builtin.debug:
+                            msg:
+                              - "{{ inventory_hostname }}: {{ antics.output[0].perfils | length }} perfils sense usar des de fa més de {{ DIES }} dies ({{ antics.output[0].total_mb }} MB)."
+                              - "{{ antics.output[0].perfils }}"
+                              - "{{ 'SIMULACIÓ: no es borra res.' if SIMULAR | bool else 'Esborrant...' }}"
+
+                        - name: Netejar
+                          when: not (SIMULAR | bool)
+                          block:
+                            - name: Esborrar els perfils antics
+                              ansible.windows.win_powershell:
+                                parameters:
+                                  Rutes: "{{ antics.output[0].perfils | map(attribute='ruta') | list | to_json }}"
+                                script: |
+                                  param([string]$Rutes)
+                                  $Ansible.Changed = $false
+                                  foreach ($r in ($Rutes | ConvertFrom-Json)) {
+                                    $p = Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -eq $r -and -not $_.Loaded -and -not $_.Special }
+                                    if ($p) { Remove-CimInstance -InputObject $p; $Ansible.Changed = $true }
+                                  }
+                              when: antics.output[0].perfils | length > 0
+
+                            - name: Cau de Windows Update, temporals i paperera
+                              ansible.windows.win_powershell:
+                                script: |
+                                  Stop-Service -Name wuauserv, bits -Force -ErrorAction SilentlyContinue
+                                  Remove-Item "$env:SystemRoot\SoftwareDistribution\Download\*" -Recurse -Force -ErrorAction SilentlyContinue
+                                  Start-Service -Name bits, wuauserv -ErrorAction SilentlyContinue
+                                  Remove-Item "$env:SystemRoot\Temp\*" -Recurse -Force -ErrorAction SilentlyContinue
+                                  Clear-RecycleBin -Force -ErrorAction SilentlyContinue
+
+                            - name: Reduir el magatzem de components (DISM)
+                              ansible.windows.win_command: dism.exe /Online /Cleanup-Image /StartComponentCleanup
+                              register: dism
+                              failed_when: dism.rc not in [0, 3010]
+                    YAML,
+            ],
+        ]);
+    }
+
+    private function linux(Module $library): void
+    {
+        $this->seed($library, 3, 'Linux', [
+            [
+                'nom' => 'Linux: informe de l\'equip',
+                'descripcio' => 'Només llegeix. Mostra sistema operatiu, nucli, temps en marxa, CPU, memòria, discs, adreces, serveis fallits, actualitzacions pendents i si cal reiniciar. Serveix per veure en un moment com és un equip Linux i per comprovar que HeimdEye hi arriba i té sudo. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 300,
+                'parametres' => [],
+                'codi' => <<<'YAML'
+                    - name: Linux - informe de l'equip
+                      hosts: triar_abans_executar
+                      gather_facts: true
+
+                      tasks:
+                        - name: Temps en marxa
+                          ansible.builtin.command: uptime -p
+                          register: uptime
+                          changed_when: false
+
+                        - name: Discs
+                          ansible.builtin.command: df -hT -x tmpfs -x devtmpfs -x squashfs -x overlay
+                          register: discs
+                          changed_when: false
+
+                        - name: Adreces
+                          ansible.builtin.command: ip -br address
+                          register: adreces
+                          changed_when: false
+
+                        - name: Serveis fallits
+                          ansible.builtin.command: systemctl --failed --no-legend --plain
+                          register: fallits
+                          changed_when: false
+                          failed_when: false
+
+                        - name: Actualitzacions pendents (sense actualitzar la memòria cau)
+                          ansible.builtin.shell: set -o pipefail; apt list --upgradable 2>/dev/null | tail -n +2 | wc -l
+                          args:
+                            executable: /bin/bash
+                          register: pendents
+                          changed_when: false
+                          failed_when: false
+
+                        - name: Cal reiniciar?
+                          ansible.builtin.stat:
+                            path: /var/run/reboot-required
+                          register: reinici
+
+                        - name: Informe
+                          ansible.builtin.debug:
+                            msg:
+                              - "{{ inventory_hostname }}: {{ ansible_distribution }} {{ ansible_distribution_version }}, nucli {{ ansible_kernel }}, {{ uptime.stdout }}"
+                              - "CPU: {{ ansible_processor_vcpus | default('?') }} vCPU, memòria {{ ansible_memtotal_mb }} MB (lliure {{ ansible_memfree_mb }} MB)"
+                              - "Actualitzacions pendents: {{ pendents.stdout | trim | default('?') }}; reinici necessari: {{ 'sí' if reinici.stat.exists else 'no' }}"
+                              - "Serveis fallits: {{ fallits.stdout_lines | length }} {{ fallits.stdout_lines }}"
+                              - "Discs:"
+                              - "{{ discs.stdout_lines }}"
+                              - "Adreces:"
+                              - "{{ adreces.stdout_lines }}"
+                    YAML,
+            ],
+            [
+                'nom' => 'Linux: sudo sense contrasenya per a un usuari',
+                'descripcio' => 'Instal·la sudo si falta i deixa que l\'usuari indicat l\'faci servir sense contrasenya (/etc/sudoers.d/<usuari>, validat amb visudo). L\'usuari ha d\'existir. HeimdEye ja ha de poder fer sudo (o entrar com a root) per executar-la; és el primer pas d\'un equip nou. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 300,
+                'parametres' => [
+                    ['name' => 'USUARI', 'label' => 'Usuari al qual es dona sudo sense contrasenya', 'default' => 'jaume'],
+                ],
+                'codi' => <<<'YAML'
+                    - name: Linux - sudo sense contrasenya
+                      hosts: triar_abans_executar
+                      become: true
+                      gather_facts: false
+
+                      tasks:
+                        - name: Comprovar l'usuari
+                          ansible.builtin.assert:
+                            that: USUARI is regex('^[a-z_][a-z0-9_-]*$')
+                            fail_msg: "USUARI no és un nom d'usuari vàlid: {{ USUARI }}"
+                            quiet: true
+
+                        - name: Mirar que l'usuari existeix
+                          ansible.builtin.getent:
+                            database: passwd
+                            key: "{{ USUARI }}"
+
+                        - name: Instal·lar sudo
+                          ansible.builtin.package:
+                            name: sudo
+                            state: present
+
+                        - name: Sudo sense contrasenya
+                          ansible.builtin.copy:
+                            dest: "/etc/sudoers.d/{{ USUARI }}"
+                            content: "{{ USUARI }} ALL=(ALL) NOPASSWD:ALL\n"
+                            owner: root
+                            group: root
+                            mode: "0440"
+                            validate: "visudo -cf %s"
+                    YAML,
+            ],
+            [
+                'nom' => 'Linux: autoritzar la clau SSH de HeimdEye a un usuari',
+                'descripcio' => 'Afegeix la clau pública de HeimdEye (secret ssh_jaume) als authorized_keys de l\'usuari indicat. L\'usuari ha d\'existir. Idempotent. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 300,
+                'parametres' => [
+                    ['name' => 'USUARI', 'label' => 'Usuari al qual s\'afegeix la clau', 'default' => 'jaume'],
+                ],
+                'codi' => <<<'YAML'
+                    - name: Linux - clau SSH de HeimdEye
+                      hosts: triar_abans_executar
+                      become: true
+                      gather_facts: false
+
+                      tasks:
+                        - name: Comprovar l'usuari
+                          ansible.builtin.assert:
+                            that: USUARI is regex('^[a-z_][a-z0-9_-]*$')
+                            fail_msg: "USUARI no és un nom d'usuari vàlid: {{ USUARI }}"
+                            quiet: true
+
+                        - name: Clau pública de HeimdEye
+                          ansible.posix.authorized_key:
+                            user: "{{ USUARI }}"
+                            key: "{{ ssh_jaume.pubkey }}"
+                            state: present
+                    YAML,
+            ],
+            [
+                'nom' => 'Linux: instal·lar paquets (apt)',
+                'descripcio' => 'Instal·la un o més paquets d\'apt (Debian, Ubuntu, Proxmox). Si ja hi són, no fa res. Separa\'ls amb espais. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 1200,
+                'parametres' => [
+                    ['name' => 'PAQUETS', 'label' => 'Paquets a instal·lar, separats per espais', 'default' => ''],
+                    ['name' => 'ACTUALITZAR_CACHE', 'label' => 'Actualitzar la llista de paquets si té més d\'1 hora (si/no)', 'default' => 'si'],
+                ],
+                'codi' => <<<'YAML'
+                    - name: Linux - instal·lar paquets
+                      hosts: triar_abans_executar
+                      become: true
+                      gather_facts: false
+
+                      tasks:
+                        - name: Comprovar els paquets
+                          ansible.builtin.assert:
+                            that:
+                              - PAQUETS | trim | length > 0
+                              - PAQUETS.split() | select('regex', '^[A-Za-z0-9][A-Za-z0-9.+:_-]*$') | list | length == PAQUETS.split() | length
+                            fail_msg: "Cal indicar PAQUETS (noms d'apt separats per espais, sense caràcters especials)."
+                            quiet: true
+
+                        - name: Instal·lar {{ PAQUETS }}
+                          ansible.builtin.apt:
+                            name: "{{ PAQUETS.split() }}"
+                            state: present
+                            update_cache: "{{ ACTUALITZAR_CACHE | bool }}"
+                            cache_valid_time: 3600
+                    YAML,
+            ],
+            [
+                'nom' => 'Linux: actualitzar els paquets (apt)',
+                'descripcio' => 'Per defecte només cerca i llista les actualitzacions pendents, sense instal·lar res. Amb NOMES_CERCAR=no instal·la les actualitzacions (apt upgrade, sense eliminar paquets) i, si REINICIAR=si i l\'equip ho demana, el reinicia. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 3000,
+                'parametres' => [
+                    ['name' => 'NOMES_CERCAR', 'label' => 'Només cercar, sense instal·lar (si/no)', 'default' => 'si'],
+                    ['name' => 'REINICIAR', 'label' => 'Reiniciar si l\'equip ho demana (si/no)', 'default' => 'no'],
+                ],
+                'codi' => <<<'YAML'
+                    - name: Linux - actualitzar paquets
+                      hosts: triar_abans_executar
+                      become: true
+                      gather_facts: false
+
+                      tasks:
+                        - name: Actualitzar la llista de paquets
+                          ansible.builtin.apt:
+                            update_cache: true
+                            cache_valid_time: 600
+                          changed_when: false
+
+                        - name: Llistar les actualitzacions pendents
+                          ansible.builtin.shell: set -o pipefail; apt list --upgradable 2>/dev/null | tail -n +2
+                          args:
+                            executable: /bin/bash
+                          register: pendents
+                          changed_when: false
+                          failed_when: false
+
+                        - name: Pendents
+                          ansible.builtin.debug:
+                            msg: "{{ inventory_hostname }}: {{ pendents.stdout_lines | length }} actualitzacions pendents. {{ pendents.stdout_lines[:15] }}"
+
+                        - name: Instal·lar les actualitzacions
+                          ansible.builtin.apt:
+                            upgrade: safe
+                          when: not (NOMES_CERCAR | bool)
+
+                        - name: Cal reiniciar?
+                          ansible.builtin.stat:
+                            path: /var/run/reboot-required
+                          register: reinici
+
+                        - name: Reiniciar
+                          ansible.builtin.reboot:
+                            reboot_timeout: 900
+                          when:
+                            - not (NOMES_CERCAR | bool)
+                            - REINICIAR | bool
+                            - reinici.stat.exists
+                    YAML,
+            ],
+            [
+                'nom' => 'Linux: gestionar un servei (systemd)',
+                'descripcio' => 'Deixa un servei en l\'estat indicat (en marxa, aturat, reiniciat o recarregat) i opcionalment activat a l\'arrencada. Si ja hi és, no fa res (excepte restarted i reloaded). Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 300,
+                'parametres' => [
+                    ['name' => 'SERVEI', 'label' => 'Nom del servei (p. ex. bind9, apache2, ssh)', 'default' => ''],
+                    ['name' => 'ESTAT', 'label' => 'started, stopped, restarted o reloaded', 'default' => 'started'],
+                    ['name' => 'ACTIU_ARRENCADA', 'label' => 'Activat a l\'arrencada (si/no)', 'default' => 'si'],
+                ],
+                'codi' => <<<'YAML'
+                    - name: Linux - servei
+                      hosts: triar_abans_executar
+                      become: true
+                      gather_facts: false
+
+                      tasks:
+                        - name: Comprovar els paràmetres
+                          ansible.builtin.assert:
+                            that:
+                              - SERVEI is regex('^[A-Za-z0-9@._-]+$')
+                              - ESTAT in ['started', 'stopped', 'restarted', 'reloaded']
+                            fail_msg: "SERVEI ha de ser un nom de servei i ESTAT un de started, stopped, restarted o reloaded."
+                            quiet: true
+
+                        - name: "{{ SERVEI }} -> {{ ESTAT }}"
+                          ansible.builtin.systemd_service:
+                            name: "{{ SERVEI }}"
+                            state: "{{ ESTAT }}"
+                            enabled: "{{ ACTIU_ARRENCADA | bool }}"
+                    YAML,
+            ],
+            [
+                'nom' => 'Linux: missatge de benvinguda (motd)',
+                'descripcio' => 'Escriu un missatge a /etc/motd, dins d\'un bloc marcat «HEIMDEYE» (no toca la resta del fitxer). Inofensiva i visible en entrar per SSH: va bé per provar que una acció arriba a un equip. ESTAT=absent treu el bloc. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 300,
+                'parametres' => [
+                    ['name' => 'TEXT', 'label' => 'Text del missatge', 'default' => 'Equip gestionat amb HeimdEye'],
+                    ['name' => 'ESTAT', 'label' => 'present o absent', 'default' => 'present'],
+                ],
+                'codi' => <<<'YAML'
+                    - name: Linux - missatge de benvinguda
+                      hosts: triar_abans_executar
+                      become: true
+                      gather_facts: false
+
+                      tasks:
+                        - name: Comprovar l'estat
+                          ansible.builtin.assert:
+                            that: ESTAT in ['present', 'absent']
+                            fail_msg: "ESTAT ha de ser present o absent."
+                            quiet: true
+
+                        - name: Bloc HEIMDEYE a /etc/motd
+                          ansible.builtin.blockinfile:
+                            path: /etc/motd
+                            create: true
+                            owner: root
+                            group: root
+                            mode: "0644"
+                            marker: "# {mark} HEIMDEYE"
+                            block: "{{ TEXT }}"
+                            state: "{{ ESTAT }}"
+                    YAML,
+            ],
+        ]);
+    }
+
+    private function proxmox(Module $library): void
+    {
+        $this->seed($library, 4, 'Proxmox', [
+            [
+                'nom' => 'Proxmox: informe del node',
+                'descripcio' => 'Només llegeix. Mostra la versió de Proxmox VE, les VM i els contenidors (amb estat), els emmagatzematges amb l\'espai, els ponts de xarxa i si hi ha Proxmox Backup Server. Serveix per veure l\'estat d\'un node de l\'alumne i per comprovar que HeimdEye hi arriba amb sudo. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 300,
+                'parametres' => [],
+                'codi' => <<<'YAML'
+                    - name: Proxmox - informe del node
+                      hosts: triar_abans_executar
+                      become: true
+                      gather_facts: false
+
+                      tasks:
+                        - name: Versió
+                          ansible.builtin.command: pveversion
+                          register: versio
+                          changed_when: false
+
+                        - name: Màquines virtuals
+                          ansible.builtin.command: qm list
+                          register: vms
+                          changed_when: false
+
+                        - name: Contenidors
+                          ansible.builtin.command: pct list
+                          register: cts
+                          changed_when: false
+
+                        - name: Emmagatzematges
+                          ansible.builtin.command: pvesm status
+                          register: emmagatzematges
+                          changed_when: false
+
+                        - name: Ponts de xarxa
+                          ansible.builtin.command: ip -br link show type bridge
+                          register: ponts
+                          changed_when: false
+
+                        - name: Proxmox Backup Server
+                          ansible.builtin.stat:
+                            path: /usr/sbin/proxmox-backup-manager
+                          register: pbs
+
+                        - name: Informe
+                          ansible.builtin.debug:
+                            msg:
+                              - "{{ inventory_hostname }}: {{ versio.stdout }}"
+                              - "VM: {{ vms.stdout_lines }}"
+                              - "Contenidors: {{ cts.stdout_lines }}"
+                              - "Emmagatzematges: {{ emmagatzematges.stdout_lines }}"
+                              - "Ponts: {{ ponts.stdout_lines }}"
+                              - "Proxmox Backup Server instal·lat: {{ 'sí' if pbs.stat.exists else 'no' }}"
+                    YAML,
+            ],
+            [
+                'nom' => 'Proxmox: usuari administrador (PVE)',
+                'descripcio' => 'Crea un usuari del domini «pam» al Proxmox VE si no hi és i li dona un rol a / (per defecte Administrator), perquè pugui entrar a la interfície web. L\'usuari ha d\'existir al sistema (és el d\'accés a la consola). Idempotent: no canvia res si l\'usuari i el rol ja hi són. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 300,
+                'parametres' => [
+                    ['name' => 'USUARI', 'label' => 'Usuari de Proxmox (usuari@pam)', 'default' => 'jaume@pam'],
+                    ['name' => 'ROL', 'label' => 'Rol a /', 'default' => 'Administrator'],
+                ],
+                'codi' => <<<'YAML'
+                    - name: Proxmox - usuari administrador
+                      hosts: triar_abans_executar
+                      become: true
+                      gather_facts: false
+
+                      tasks:
+                        - name: Comprovar els paràmetres
+                          ansible.builtin.assert:
+                            that:
+                              - USUARI is regex('^[a-z_][a-z0-9_.-]*@(pam|pve)$')
+                              - ROL is regex('^[A-Za-z0-9._-]+$')
+                            fail_msg: "USUARI ha de ser usuari@pam (o @pve) i ROL un nom de rol."
+                            quiet: true
+
+                        - name: Llistar els usuaris
+                          ansible.builtin.command: pveum user list --output-format json
+                          register: usuaris
+                          changed_when: false
+
+                        - name: Crear l'usuari
+                          ansible.builtin.command: pveum user add {{ USUARI }}
+                          when: (usuaris.stdout | from_json | selectattr('userid', 'equalto', USUARI) | list | length) == 0
+
+                        - name: Llistar els permisos
+                          ansible.builtin.command: pveum acl list --output-format json
+                          register: permisos
+                          changed_when: false
+
+                        - name: Donar el rol a /
+                          ansible.builtin.command: pveum acl modify / --users {{ USUARI }} --roles {{ ROL }}
+                          when: >-
+                            (permisos.stdout | from_json
+                             | selectattr('ugid', 'equalto', USUARI)
+                             | selectattr('roleid', 'equalto', ROL)
+                             | selectattr('path', 'equalto', '/') | list | length) == 0
+                    YAML,
+            ],
+            [
+                'nom' => 'Proxmox: instantània d\'una VM o contenidor',
+                'descripcio' => 'Crea (o esborra) una instantània d\'una VM o d\'un contenidor pel seu ID, i diu si és VM o contenidor sense que ho hagis d\'indicar. Si la instantània ja existeix, no fa res. Va bé abans d\'una acció arriscada (per exemple, pujar de versió Windows) per poder tornar enrere. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
+                'temps_max_seg' => 600,
+                'parametres' => [
+                    ['name' => 'ID', 'label' => 'ID de la VM o del contenidor', 'default' => ''],
+                    ['name' => 'NOM', 'label' => 'Nom de la instantània (lletres, números, guió i guió baix)', 'default' => 'heimdeye-prova'],
+                    ['name' => 'ESTAT', 'label' => 'present (crear) o absent (esborrar)', 'default' => 'present'],
+                    ['name' => 'DESCRIPCIO', 'label' => 'Descripció (opcional)', 'default' => 'Creada amb HeimdEye'],
+                ],
+                'codi' => <<<'YAML'
+                    - name: Proxmox - instantània
+                      hosts: triar_abans_executar
+                      become: true
+                      gather_facts: false
+
+                      tasks:
+                        - name: Comprovar els paràmetres
+                          ansible.builtin.assert:
+                            that:
+                              - ID is regex('^[0-9]+$')
+                              - NOM is regex('^[A-Za-z][A-Za-z0-9_-]{0,39}$')
+                              - ESTAT in ['present', 'absent']
+                            fail_msg: "Cal ID (numèric), NOM (lletra inicial, fins a 40 caràcters) i ESTAT present o absent."
+                            quiet: true
+
+                        - name: Mirar si és una VM
+                          ansible.builtin.command: qm status {{ ID }}
+                          register: vm
+                          changed_when: false
+                          failed_when: false
+
+                        - name: Mirar si és un contenidor
+                          ansible.builtin.command: pct status {{ ID }}
+                          register: ct
+                          changed_when: false
+                          failed_when: false
+                          when: vm.rc != 0
+
+                        - name: Decidir el tipus
+                          ansible.builtin.set_fact:
+                            ordre: "{{ 'qm' if vm.rc == 0 else ('pct' if (ct.rc | default(1)) == 0 else 'cap') }}"
+
+                        - name: Aturar si no existeix
+                          ansible.builtin.fail:
+                            msg: "No hi ha cap VM ni contenidor amb l'ID {{ ID }} a {{ inventory_hostname }}."
+                          when: ordre == 'cap'
+
+                        - name: Llistar les instantànies
+                          ansible.builtin.command: "{{ ordre }} listsnapshot {{ ID }}"
+                          register: instantanies
+                          changed_when: false
+
+                        - name: Existeix?
+                          ansible.builtin.set_fact:
+                            existeix: "{{ instantanies.stdout_lines | select('search', '(^|[ >`-])' ~ NOM ~ '( |$)') | list | length > 0 }}"
+
+                        - name: Crear la instantània
+                          ansible.builtin.command: >-
+                            {{ ordre }} snapshot {{ ID }} {{ NOM }} --description "{{ DESCRIPCIO | regex_replace('[^A-Za-z0-9 ._,-]', '') }}"
+                          when:
+                            - ESTAT == 'present'
+                            - not existeix
+
+                        - name: Esborrar la instantània
+                          ansible.builtin.command: "{{ ordre }} delsnapshot {{ ID }} {{ NOM }}"
+                          when:
+                            - ESTAT == 'absent'
+                            - existeix
+                    YAML,
+            ],
+        ]);
+    }
+
+    /** @param  list<array{nom: string, descripcio: string, temps_max_seg: int, parametres: list<array<string, string>>, codi: string}>  $actions */
+    private function seed(Module $library, int $number, string $title, array $actions): void
+    {
+        $block = $library->blocks()->updateOrCreate(
+            ['numero' => $number],
+            ['titol' => $title, 'posicio' => $number],
+        );
 
         foreach ($actions as $position => $def) {
             $action = $library->actions()->updateOrCreate(
