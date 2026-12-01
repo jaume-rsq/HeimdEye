@@ -34,13 +34,15 @@ class AgentDispatcher
      * @param  Collection<int, Student>  $students
      * @param  array<string, string>  $params  valors dels paràmetres (ja validats amb Params::values)
      */
-    public function enqueue(Action $action, ActionVersion $version, Collection $students, array $params, ?User $user, RunBatch $batch, ?RunBatch $verification = null): void
+    public function enqueue(Action $action, ActionVersion $version, Collection $students, array $params, ?User $user, RunBatch $batch, ?RunBatch $verification = null, array $hostTypes = []): void
     {
-        $rols = CodeHeaders::parse($version->codi)->hosts;
+        // Acció genèrica: els rols són els triats en executar-la.
+        $code = HostsRewriter::forLaunch(Executor::Agent, $version->codi, $hostTypes);
+        $rols = CodeHeaders::parse($code)->hosts;
         $expiry = $action->agentExpirySeconds();
 
         foreach ($students as $student) {
-            $this->enqueueForStudent($action, $version, $student, $rols, $params, $user, $batch, $expiry, $verification);
+            $this->enqueueForStudent($action, $version, $code, $student, $rols, $params, $user, $batch, $expiry, $verification);
         }
     }
 
@@ -48,7 +50,7 @@ class AgentDispatcher
      * @param  list<string>  $rols
      * @param  array<string, string>  $params
      */
-    private function enqueueForStudent(Action $action, ActionVersion $version, Student $student, array $rols, array $params, ?User $user, RunBatch $batch, int $expiry, ?RunBatch $verification = null): void
+    private function enqueueForStudent(Action $action, ActionVersion $version, string $code, Student $student, array $rols, array $params, ?User $user, RunBatch $batch, int $expiry, ?RunBatch $verification = null): void
     {
         $base = [
             'execucio_id' => $batch->id,
@@ -63,7 +65,7 @@ class AgentDispatcher
 
         $builder = new ContextBuilder($this->resolver);
         try {
-            $context = $builder->build($action->module, $student, Executor::Agent, $version->codi, $version->temps_max_seg, $params);
+            $context = $builder->build($action->module, $student, Executor::Agent, $code, $version->temps_max_seg, $params);
         } catch (InvalidArgumentException $e) {
             // El codi no es pot preparar per a aquest alumne (li falta una variable, un secret...).
             ActionRun::create([...$base, 'estat' => ActionStatus::Error, 'sortida' => $e->getMessage(), 'data_fi' => now()]);

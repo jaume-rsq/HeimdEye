@@ -80,6 +80,12 @@ class HostType extends Model
     }
 
     /** Un sol equip per a tothom, no un per alumne. */
+    /** Es connecta per SSH (el que pot fer servir l'executor ssh): no WinRM, httpapi... */
+    public function connectsBySsh(): bool
+    {
+        return ($this->variables_connexio['ansible_connection'] ?? 'ssh') === 'ssh';
+    }
+
     public function isUnique(): bool
     {
         return (bool) $this->es_unic;

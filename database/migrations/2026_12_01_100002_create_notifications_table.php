@@ -13,7 +13,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('type');
             $table->morphs('notifiable');
-            $table->text('data');
+            $table->json('data'); // json, no text: Filament hi consulta data->>format (PostgreSQL)
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
         });

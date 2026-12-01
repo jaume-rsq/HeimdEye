@@ -14,9 +14,11 @@ use App\Runner\ActionRunner;
 use App\Runner\AgentEditorTests;
 use App\Runner\CodeValidator;
 use App\Runner\DeploymentRunner;
+use App\Runner\HostsRewriter;
 use App\Support\ActionSummary;
 use App\Support\VariableResolver;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -186,6 +188,8 @@ class LaunchAction
     {
         $students = $record->module->students()->where('es_actiu', true)->orderBy('ordre')->get();
         $hostTypes = self::codeHostTypes($record, $code);
+        // Acció genèrica: els equips es trien ara (obligatori), entre els compatibles amb l'executor.
+        $choose = HostsRewriter::choosesAtLaunch($record->executor, $code);
 
         return [
             self::studentPicker($students, $record, $code)
@@ -198,14 +202,22 @@ class LaunchAction
                         ->action(fn (Set $set) => $set('alumnes', self::failedStudentIds($record))),
                 )
                 ->afterStateUpdated(fn (?array $state, Set $set) => self::fillParams($record, $declared, $state ?? [], $set)),
+            TagsInput::make('equips')
+                ->label('Rols (hostname de les instàncies)')
+                ->helperText('L\'acció és genèrica: tria a quins rols va.')
+                ->required()
+                ->visible($choose && $record->executor === Executor::Agent),
             RowPicker::make('equips')
                 ->label('Tipus d\'equip')
-                ->helperText('Cap marcat = tots els que fa servir el codi.')
+                ->helperText($choose
+                    ? 'L\'acció és genèrica: tria on s\'executa. Només surten els equips compatibles amb l\'executor.'
+                    : 'Cap marcat = tots els que fa servir el codi.')
+                ->required($choose)
                 ->headers(['Tipus', 'Grup Ansible', 'Únic', 'Nom de host', 'Adreça', 'Accés'])
                 ->rows($hostTypes->mapWithKeys(fn (HostType $t) => [$t->nom => [
                     $t->nom, $t->grup_ansible, $t->isUnique() ? 'sí' : 'no', $t->nom_host, $t->adreca, $t->access?->clau ?? '—',
                 ]])->all())
-                ->visible($hostTypes->count() > 1),
+                ->visible($choose ? $record->executor !== Executor::Agent : $hostTypes->count() > 1),
             Fieldset::make('Paràmetres')
                 ->visible($declared !== [])
                 ->schema(array_map(fn (array $p) => TextInput::make("parametres.{$p['name']}")
@@ -225,6 +237,12 @@ class LaunchAction
     {
         if (! in_array($record->executor, [Executor::Ssh, Executor::Ansible], true)) {
             return collect();
+        }
+        // Acció genèrica: tots els del mòdul que hi encaixen (amb ssh, només els que van per SSH).
+        if (HostsRewriter::choosesAtLaunch($record->executor, $code)) {
+            return $record->module->visibleHostTypes()
+                ->filter(fn (HostType $t) => $record->executor !== Executor::Ssh || $t->connectsBySsh())
+                ->values();
         }
 
         try {

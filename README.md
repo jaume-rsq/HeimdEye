@@ -289,6 +289,12 @@ out=$(sudo -n qm list) || { echo "No es pot executar qm list"; exit 1; }
   Si falta, o un grup no existeix, el codi no es pot desar i l'execució dona `error`. A Ansible
   fa aquesta feina el `hosts:` de cada play, amb les mateixes regles. `all`, comodins i
   variables no hi són permesos: cal dir els grups concrets.
+- `# hosts: triar_abans_executar` (o `hosts: triar_abans_executar` als plays d'Ansible): **acció
+  genèrica**, que no diu on va. A Executar, Provar i en crear un desplegament cal triar els tipus
+  d'equip (amb l'agent, els rols); el selector només mostra els compatibles amb l'executor (amb
+  `ssh`, només els que es connecten per SSH). El codi es reescriu amb els triats
+  (`HostsRewriter::forLaunch`) i llavors es valida. Ha d'anar sol, i només és per a accions: un
+  check corre sol de nit i ha de dir on va (no es pot desar, i si s'executa dona `error`).
 - L'antiga `# credencial: <nom>` ja no existeix i dona `error`. Amb `ssh`, l'accés és el del
   tipus d'equip o el del mòdul; en `local`, n'hi ha prou d'esmentar el secret
   (`$HE_SECRET_API_ZABBIX_PASSWORD`, `$HE_SECRET_SSH_ALTRE_KEY_FILE`). La migració del

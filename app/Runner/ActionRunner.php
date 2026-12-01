@@ -11,6 +11,7 @@ use App\Models\Action;
 use App\Models\ActionRun;
 use App\Models\ActionVersion;
 use App\Models\Check;
+use App\Models\HostType;
 use App\Models\RunBatch;
 use App\Models\Student;
 use App\Models\User;
@@ -98,7 +99,7 @@ class ActionRunner
         // cada instància la reculli (long poll) i l'executi. Els checks de verificació es llancen
         // quan arriba el resultat (AgentController).
         if ($action->executor === Executor::Agent) {
-            app(AgentDispatcher::class)->enqueue($action, $version, $students, $params, $user, $batch, $verification);
+            app(AgentDispatcher::class)->enqueue($action, $version, $students, $params, $user, $batch, $verification, $hostTypes);
 
             return;
         }
@@ -195,19 +196,24 @@ class ActionRunner
         }
 
         $module = $action->module;
+        // Acció genèrica ("triar_abans_executar"): es valida el codi ja amb els equips triats.
+        $code = HostsRewriter::forLaunch($action->executor, $version->codi, $hostTypes);
         // Amb l'agent, els rols de "# hosts:" no són tipus d'equip del mòdul: només es valida el codi.
         if ($action->executor === Executor::Agent) {
-            $this->validator->validate($module, $action->executor, $version->codi);
+            $this->validator->validate($module, $action->executor, $code);
 
             return $params;
         }
         if ($unknown = array_diff($hostTypes, $module->visibleHostTypes()->pluck('nom')->all())) {
             throw new InvalidArgumentException('No existeix el tipus d\'equip '.implode(', ', $unknown));
         }
-        $this->validator->validate($module, $action->executor, $version->codi);
-        $types = $this->validator->hostTypes($module, $action->executor, $version->codi);
+        $this->validator->validate($module, $action->executor, $code);
+        $types = $this->validator->hostTypes($module, $action->executor, $code);
         if ($types !== null && $hostTypes !== [] && $types->whereIn('nom', $hostTypes)->isEmpty()) {
             throw new InvalidArgumentException('Cap dels tipus d\'equip triats no és dels que fa servir el codi ('.$types->pluck('nom')->implode(', ').')');
+        }
+        if ($action->executor === Executor::Ssh && ($wrong = $types?->reject(fn (HostType $t) => $t->connectsBySsh())->pluck('nom')->all())) {
+            throw new InvalidArgumentException('Amb ssh no es pot anar a '.implode(', ', $wrong).': no s\'hi connecta per SSH');
         }
 
         return $params;
