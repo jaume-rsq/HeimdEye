@@ -20,12 +20,9 @@ return new class extends Migration
             });
         }
 
-        foreach (DB::table('tipus_equip')->whereNotNull('variables_connexio')->get(['id', 'variables_connexio']) as $type) {
-            $vars = json_decode((string) $type->variables_connexio, true);
-            if (is_array($vars) && ($vars['ansible_connection'] ?? null) === 'winrm') {
-                DB::table('tipus_equip')->where('id', $type->id)->update(['sistema' => 'windows']);
-            }
-        }
+        $winrm = DB::table('variables')->where('nivell', 'equip')->whereNotNull('tipus_equip_id')
+            ->where('clau', 'ansible_connection')->where('valor', 'winrm')->pluck('tipus_equip_id');
+        DB::table('tipus_equip')->whereIn('id', $winrm)->update(['sistema' => 'windows']);
     }
 
     public function down(): void
