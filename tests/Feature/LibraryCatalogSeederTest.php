@@ -40,6 +40,10 @@ class LibraryCatalogSeederTest extends TestCase
             $actions->groupBy(fn (Action $a) => $a->block->titol)->map->count()->all(),
         );
         $this->assertSame(18, $actions->pluck('nom')->unique()->count());
+        $this->assertSame(
+            ['Windows' => ['windows'], 'Linux' => ['linux'], 'Proxmox' => ['linux']],
+            $actions->groupBy(fn (Action $a) => $a->block->titol)->map(fn ($g) => $g->pluck('sistema.value')->unique()->values()->all())->all(),
+        );
     }
 
     public function test_seeding_twice_changes_nothing(): void

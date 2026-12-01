@@ -36,7 +36,7 @@ class LibraryCatalogSeeder extends Seeder
 
     private function windows(Module $library): void
     {
-        $this->seed($library, 2, 'Windows', [
+        $this->seed($library, 2, 'Windows', HostSystem::Windows, [
             [
                 'nom' => 'Windows: instal·lar actualitzacions de qualitat',
                 'descripcio' => 'Cerca i instal·la les actualitzacions de qualitat de Windows (seguretat, crítiques, acumulatives, definicions) i reinicia si cal. Rebutja sempre les actualitzacions de versió (feature updates): per a això, l\'acció «Windows: pujar de versió». Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
@@ -806,7 +806,7 @@ class LibraryCatalogSeeder extends Seeder
 
     private function linux(Module $library): void
     {
-        $this->seed($library, 3, 'Linux', [
+        $this->seed($library, 3, 'Linux', HostSystem::Linux, [
             [
                 'nom' => 'Linux: informe de l\'equip',
                 'descripcio' => 'Només llegeix. Mostra sistema operatiu, nucli, temps en marxa, CPU, memòria, discs, adreces, serveis fallits, actualitzacions pendents i si cal reiniciar. Serveix per veure en un moment com és un equip Linux i per comprovar que HeimdEye hi arriba i té sudo. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
@@ -1084,7 +1084,7 @@ class LibraryCatalogSeeder extends Seeder
 
     private function proxmox(Module $library): void
     {
-        $this->seed($library, 4, 'Proxmox', [
+        $this->seed($library, 4, 'Proxmox', HostSystem::Linux, [
             [
                 'nom' => 'Proxmox: informe del node',
                 'descripcio' => 'Només llegeix. Mostra la versió de Proxmox VE, les VM i els contenidors (amb estat), els emmagatzematges amb l\'espai, els ponts de xarxa i si hi ha Proxmox Backup Server. Serveix per veure l\'estat d\'un node de l\'alumne i per comprovar que HeimdEye hi arriba amb sudo. Abans de provar-la o executar-la, tria els equips: el hosts: del codi és «triar_abans_executar».',
@@ -1259,7 +1259,7 @@ class LibraryCatalogSeeder extends Seeder
     }
 
     /** @param  list<array{nom: string, descripcio: string, temps_max_seg: int, parametres: list<array<string, string>>, codi: string}>  $actions */
-    private function seed(Module $library, int $number, string $title, array $actions): void
+    private function seed(Module $library, int $number, string $title, HostSystem $system, array $actions): void
     {
         $block = $library->blocks()->updateOrCreate(
             ['numero' => $number],
@@ -1273,7 +1273,7 @@ class LibraryCatalogSeeder extends Seeder
                     'bloc_id' => $block->id,
                     'descripcio' => $def['descripcio'],
                     'executor' => Executor::Ansible,
-                    'sistema' => HostSystem::Windows, // en llançar-les, només surten els equips Windows
+                    'sistema' => $system, // en llançar-les, només surten els equips d'aquest sistema
                     'posicio' => $position + 1,
                 ],
             );
