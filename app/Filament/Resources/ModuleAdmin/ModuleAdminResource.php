@@ -7,11 +7,13 @@ use App\Filament\Pages\InventoryOverview;
 use App\Filament\Resources\ModuleAdmin\Pages\CreateModule;
 use App\Filament\Resources\ModuleAdmin\Pages\EditModule;
 use App\Filament\Resources\ModuleAdmin\Pages\ListModuleAdmin;
+use App\Models\AcademicYear;
 use App\Models\Block;
 use App\Models\Check;
 use App\Models\Module;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\Library;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -70,10 +72,23 @@ class ModuleAdminResource extends Resource
                         Select::make('curs_id')->label('Curs')->relationship('academicYear', 'nom')->required(),
                         Select::make('cicle_id')->label('Cicle')->relationship('cycle', 'codi')->required(),
                         Select::make('tipus')
-                            ->options([ModuleKind::Official->value => 'Oficial', ModuleKind::Free->value => 'Lliure (en combina diversos)'])
+                            ->options([ModuleKind::Official->value => 'Oficial', ModuleKind::Free->value => 'Lliure (en combina diversos)', ModuleKind::Classroom->value => 'Aula (els alumnes són els equips)'])
                             ->default(ModuleKind::Official->value)
                             ->required()
-                            ->live(),
+                            ->live()
+                            // Un mòdul d'aula va al curs Biblioteca (no caduca amb el curs) i al revés: al curs
+                            // Biblioteca, a part del 0000, només hi ha mòduls d'aula.
+                            ->rule(fn (Get $get, ?Module $record) => function (string $attribute, $value, \Closure $fail) use ($get, $record) {
+                                $library = (bool) AcademicYear::whereKey($get('curs_id'))->value('es_biblioteca');
+                                if ($value === ModuleKind::Classroom->value && ! $library) {
+                                    $fail('Un mòdul d\'aula va al curs Biblioteca.');
+                                } elseif ($value !== ModuleKind::Classroom->value && $library && $record?->codi !== Library::CODE) {
+                                    $fail('Al curs Biblioteca només hi pot haver mòduls d\'aula.');
+                                }
+                            })
+                            ->helperText(fn (Get $get) => $get('tipus') === ModuleKind::Classroom->value
+                                ? 'Els equips de l\'aula s\'importen a Inventari → Persones (columnes equip, ip, mac...). No té checks automàtics ni surt al leaderboard; serveix de mòdul on llançar les accions i els checks de la biblioteca.'
+                                : null),
                         TextInput::make('codi')->placeholder('0227')->maxLength(255),
                         TextInput::make('nom')->required()->maxLength(255)->columnSpan(2),
                         TagsInput::make('combina')

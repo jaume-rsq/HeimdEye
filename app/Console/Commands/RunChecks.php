@@ -98,16 +98,22 @@ class RunChecks extends Command
         return self::SUCCESS;
     }
 
-    /** @return Collection<int, Module> */
+    /**
+     * Mòduls del curs actual. Els d'aula i la biblioteca mai no tenen checks automàtics.
+     *
+     * @return Collection<int, Module>
+     */
     private function modules(): Collection
     {
         if ($code = $this->option('module')) {
-            return Module::where('codi', $code)
+            $modules = Module::where('codi', $code)
                 ->whereHas('academicYear', fn (Builder $q) => $q->where('es_actual', true))
                 ->get();
+        } else {
+            $modules = AcademicYear::where('es_actual', true)->first()?->modules ?? collect();
         }
 
-        return AcademicYear::where('es_actual', true)->first()?->modules ?? collect();
+        return $modules->reject(fn (Module $m) => $m->isClassroom() || $m->isLibrary())->values();
     }
 
     /** @return Collection<int, Check> */

@@ -17,6 +17,9 @@ use InvalidArgumentException;
  * Per compatibilitat amb la llista de l'aula: xarxa → xarxa_aula, alum → nom_alum, i si no hi ha
  * columna x es calcula X = 20 + ordre.
  *
+ * En un mòdul d'aula, cada fila és un equip: columna obligatòria equip (el nom, p. ex. PC01), sense
+ * correu ni usuari d'accés; la resta (ip, mac...) són variables de l'equip.
+ *
  * plan() compara la llista amb el que hi ha sense tocar res; apply() aplica el pla.
  * Els alumnes que ja no hi són es poden marcar inactius, però mai s'esborren.
  */
@@ -24,8 +27,11 @@ class StudentImporter
 {
     public const COLUMNS = ['alumne', 'email'];
 
+    /** Columnes obligatòries en un mòdul d'aula. */
+    public const EQUIP_COLUMNS = ['equip'];
+
     /** Columnes que no són variables. */
-    private const FIXED = ['alumne', 'email', 'taula', 'ordre', 'rol', 'usuari'];
+    private const FIXED = ['alumne', 'email', 'taula', 'ordre', 'rol', 'usuari', 'equip'];
 
     /** Noms de variable de les columnes de la llista de l'aula. */
     private const RENAMED = ['xarxa' => 'xarxa_aula', 'alum' => 'nom_alum'];
@@ -35,8 +41,9 @@ class StudentImporter
      *
      * @throws InvalidArgumentException si falta alguna columna
      */
-    public function parse(string $text): array
+    public function parse(string $text, bool $equips = false): array
     {
+        $required = $equips ? self::EQUIP_COLUMNS : self::COLUMNS;
         $text = str_replace(["\r\n", "\r"], "\n", trim(preg_replace('/^\xEF\xBB\xBF/', '', $text)));
         if ($text === '') {
             return [];
@@ -45,8 +52,8 @@ class StudentImporter
         $lines = explode("\n", $text);
         $separator = str_contains($lines[0], "\t") ? "\t" : ',';
         $header = array_map(fn ($h) => strtolower(trim($h)), str_getcsv(array_shift($lines), $separator, escape: ''));
-        if ($missing = array_diff(self::COLUMNS, $header)) {
-            throw new InvalidArgumentException('Falten columnes: '.implode(', ', $missing).'. Cal com a mínim: '.implode(', ', self::COLUMNS).'.');
+        if ($missing = array_diff($required, $header)) {
+            throw new InvalidArgumentException('Falten columnes: '.implode(', ', $missing).'. Cal com a mínim: '.implode(', ', $required).'.');
         }
 
         $rows = [];
@@ -71,8 +78,11 @@ class StudentImporter
      * @param  array<string, string>  $row
      * @return array{usuari: string, email: string, nom_complet: string, ordre: ?int, rol: MemberRole, variables: array<string, string>}
      */
-    public function attributes(array $row): array
+    public function attributes(array $row, bool $equips = false): array
     {
+        if ($equips) {
+            return $this->equipAttributes($row);
+        }
         if (! str_contains($row['email'] ?? '', '@')) {
             throw new InvalidArgumentException('Fila no vàlida: correu «'.($row['email'] ?? '').'».');
         }
@@ -114,6 +124,39 @@ class StudentImporter
     }
 
     /**
+     * Un equip d'un mòdul d'aula: nom = columna equip, usuari = el mateix en minúscules (o la columna
+     * usuari), sense correu; ordre = columna ordre o, si no n'hi ha, els números del nom (PC07 → 7).
+     *
+     * @param  array<string, string>  $row
+     * @return array{usuari: string, email: string, nom_complet: string, ordre: ?int, rol: MemberRole, variables: array<string, string>}
+     */
+    private function equipAttributes(array $row): array
+    {
+        $name = trim($row['equip'] ?? '');
+        $user = strtolower(trim($row['usuari'] ?? '') ?: preg_replace('/[^A-Za-z0-9_.-]+/', '-', $name));
+        if ($name === '' || $user === '') {
+            throw new InvalidArgumentException('Fila no vàlida: equip sense nom.');
+        }
+        $digits = preg_replace('/\D/', '', ($row['ordre'] ?? $row['taula'] ?? '') ?: $name);
+
+        $variables = [];
+        foreach ($row as $column => $value) {
+            if (! in_array($column, self::FIXED, true) && $column !== '' && $value !== '') {
+                $variables[$column] = $value;
+            }
+        }
+
+        return [
+            'usuari' => $user,
+            'email' => '',
+            'nom_complet' => $name,
+            'ordre' => $digits === '' ? null : (int) $digits,
+            'rol' => MemberRole::Student,
+            'variables' => $variables,
+        ];
+    }
+
+    /**
      * Què passaria si s'importés la llista al mòdul.
      *
      * @param  list<array<string, string>>  $rows
@@ -128,15 +171,18 @@ class StudentImporter
         $seen = [];
         $emails = [];
 
+        $equips = $module->isClassroom();
         foreach ($rows as $row) {
-            $data = $this->attributes($row);
+            $data = $this->attributes($row, $equips);
             if (isset($seen[$data['usuari']])) {
                 throw new InvalidArgumentException("La persona {$data['usuari']} surt dues vegades.");
             }
             $seen[$data['usuari']] = true;
-            $emails[$data['email']] = true;
+            if ($data['email'] !== '') {
+                $emails[$data['email']] = true;
+            }
 
-            $student = $byEmail->get($data['email']) ?? $existing->get($data['usuari']);
+            $student = ($data['email'] !== '' ? $byEmail->get($data['email']) : null) ?? $existing->get($data['usuari']);
             if ($student === null) {
                 $plan['nous'][] = $data;
 
@@ -157,7 +203,7 @@ class StudentImporter
                     $diff[$key] = [$student->variables[$key] ?? null, $value];
                 }
             }
-            if ($student->user?->email !== $data['email']) {
+            if (! $equips && $student->user?->email !== $data['email']) {
                 $diff['email'] = [$student->user?->email, $data['email']];
             }
             if (! $student->es_actiu) {
@@ -201,7 +247,23 @@ class StudentImporter
 
         DB::transaction(function () use ($module, $rows, $plan, $deactivateMissing, $groupId) {
             $listed = [];
+            $equips = $module->isClassroom();
             foreach ([...$plan['nous'], ...array_column($plan['canvis'], 'data')] as $data) {
+                if ($equips) {
+                    // Un equip no té usuari d'accés: només la fitxa, amb les seves variables.
+                    $student = Student::firstOrNew(['curs_id' => $module->curs_id, 'usuari' => $data['usuari']]);
+                    $student->fill([
+                        'cicle_id' => $student->cicle_id ?? $module->cicle_id,
+                        'rol' => $data['rol'],
+                        'nom_complet' => $data['nom_complet'],
+                        'ordre' => $data['ordre'],
+                        'es_actiu' => true,
+                    ])->save();
+                    $student->update(['variables' => [...$student->variables ?? [], ...$data['variables']]]);
+                    $student->modules()->syncWithoutDetaching([$module->id]);
+
+                    continue;
+                }
                 $user = User::firstOrNew(['email' => $data['email']]);
                 if (! $user->exists) {
                     // usuaris.rol ja no decideix res (ho fa el rol de la fitxa), però la columna és obligatòria.
@@ -227,9 +289,9 @@ class StudentImporter
                 $student->modules()->syncWithoutDetaching([$module->id]);
             }
             // Els que no canvien també són a la llista (per al grup).
-            $unchanged = Student::where('curs_id', $module->curs_id)->whereIn('usuari', array_map(fn (array $row) => $this->attributes($row)['usuari'], $rows))->pluck('id')->all();
+            $unchanged = Student::where('curs_id', $module->curs_id)->whereIn('usuari', array_map(fn (array $row) => $this->attributes($row, $equips)['usuari'], $rows))->pluck('id')->all();
             $listed = array_merge($listed, $unchanged, Student::where('curs_id', $module->curs_id)
-                ->whereHas('user', fn ($q) => $q->whereIn('email', array_map(fn (array $row) => $this->attributes($row)['email'], $rows)))->pluck('id')->all());
+                ->whereHas('user', fn ($q) => $q->whereIn('email', array_filter(array_map(fn (array $row) => $this->attributes($row, $equips)['email'], $rows))))->pluck('id')->all());
 
             if ($deactivateMissing) {
                 Student::whereKey(array_map(fn (Student $s) => $s->id, $plan['absents']))->update(['es_actiu' => false]);

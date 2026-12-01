@@ -6,6 +6,7 @@ use App\Enums\MemberRole;
 use App\Models\AcademicYear;
 use App\Models\Group;
 use App\Models\Student;
+use App\Support\Library;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -52,7 +53,7 @@ class StudentForm
                             ->helperText('Usuari que entra amb aquesta fitxa (un per curs). L\'importador l\'enllaça sol.'),
                         Select::make('curs_id')
                             ->label('Curs')
-                            ->relationship('academicYear', 'nom')
+                            ->relationship('academicYear', 'nom', fn (Builder $query) => Library::canManagePeople(auth()->user()) ? $query : $query->where('es_biblioteca', false))
                             ->default(fn () => AcademicYear::where('es_actual', true)->value('id'))
                             ->required()
                             ->live()

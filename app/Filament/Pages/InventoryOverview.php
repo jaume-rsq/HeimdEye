@@ -16,6 +16,7 @@ use App\Models\Module;
 use App\Models\Student;
 use App\Support\ConnectionTester;
 use App\Support\InventoryGrid;
+use App\Support\Library;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -181,14 +182,17 @@ class InventoryOverview extends Page
     #[Computed]
     public function courses(): Collection
     {
-        return AcademicYear::regular()->orderByDesc('data_inici')->pluck('nom', 'id');
+        // El curs Biblioteca hi surt per als seus mòduls d'aula, només per a qui en gestiona els equips.
+        return AcademicYear::query()
+            ->when(! Library::canManagePeople(auth()->user()), fn ($q) => $q->where('es_biblioteca', false))
+            ->orderBy('es_biblioteca')->orderByDesc('data_inici')->pluck('nom', 'id');
     }
 
-    /** Mòduls del curs triat (amb un grup, els que hi tenen algun alumne). */
+    /** Mòduls del curs triat (amb un grup, els que hi tenen algun alumne). La biblioteca no hi és. */
     #[Computed]
     public function modules(): Collection
     {
-        return Module::query()
+        return Module::query()->regular()
             ->when($this->curs, fn ($q) => $q->where('curs_id', $this->curs))
             ->withGroup($this->grup)
             ->orderBy('codi')

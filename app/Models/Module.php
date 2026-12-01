@@ -35,16 +35,27 @@ class Module extends Model
         return $this->belongsTo(AcademicYear::class, 'curs_id');
     }
 
-    /** És el mòdul de la biblioteca de checks i accions (sense alumnes, no compta per a res). */
+    /**
+     * És el mòdul de la biblioteca de checks i accions (sense alumnes, no compta per a res). Els mòduls
+     * d'aula també són al curs Biblioteca, però no ho són: hi ha equips que fan d'alumnes.
+     */
     public function isLibrary(): bool
     {
-        return (bool) $this->academicYear?->es_biblioteca;
+        return (bool) $this->academicYear?->es_biblioteca && ! $this->isClassroom();
     }
 
-    /** Mòduls de veritat: tots menys el de la biblioteca. */
+    /** Mòdul d'aula: els seus «alumnes» són els equips d'una aula. */
+    public function isClassroom(): bool
+    {
+        return $this->tipus === ModuleKind::Classroom;
+    }
+
+    /** Mòduls de veritat: tots menys el de la biblioteca (els d'aula sí que hi són). */
     public function scopeRegular(Builder $query): Builder
     {
-        return $query->whereHas('academicYear', fn (Builder $q) => $q->where('es_biblioteca', false));
+        return $query->where(fn (Builder $q) => $q
+            ->whereHas('academicYear', fn (Builder $y) => $y->where('es_biblioteca', false))
+            ->orWhere('moduls.tipus', ModuleKind::Classroom->value));
     }
 
     public function cycle(): BelongsTo

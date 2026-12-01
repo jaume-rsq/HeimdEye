@@ -453,6 +453,24 @@ treballar qualsevol professor, encara que no l'imparteixi (`App\Support\Library`
   amb el codi reescrit i validat per al mòdul de destinació). No queda cap enllaç: canviar
   l'original no canvia les còpies.
 
+### Mòduls d'aula (equips d'una classe)
+
+Per gestionar els PC d'una aula sense lligar-los als alumnes de cap mòdul, al curs Biblioteca hi
+pot haver **mòduls d'aula** (tipus `aula`, Administració → Mòduls i blocs). Els seus «alumnes» són
+els equips:
+
+- Només el 0000 és la biblioteca (`Module::isLibrary`); un mòdul d'aula (`isClassroom`) és un
+  mòdul normal: surt com a mòdul de context en llançar accions i checks de la biblioteca, i els
+  seus checks propis guarden l'estat de cada equip (Seguiment).
+- Els equips s'importen a Inventari → Persones → Importar llista triant el mòdul d'aula: columna
+  obligatòria `equip` (PC07); `ordre` opcional (si no n'hi ha, els números del nom); la resta
+  (`ip`, `mac`...) són variables de l'equip. No tenen usuari d'accés ni correu. Si un PC es canvia,
+  només cal canviar-ne la variable.
+- Els tipus d'equip del mòdul fan servir aquestes variables (p. ex. adreça `{{ ip }}`).
+- **Cap check automàtic** (l'execució nocturna se'ls salta) i fora del leaderboard.
+- Les persones del curs Biblioteca només les veuen i gestionen els admins globals i els admins
+  d'aquest curs (fitxa amb rol admin al curs Biblioteca; `Library::canManagePeople`).
+
 ## Equips, inventari Ansible i secrets
 
 Els **tipus d'equip** (`tipus_equip`) tenen grup Ansible, nom del host i adreça (plantilles amb
