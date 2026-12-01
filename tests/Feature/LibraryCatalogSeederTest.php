@@ -33,16 +33,20 @@ class LibraryCatalogSeederTest extends TestCase
         $this->assertNotNull($library);
 
         $actions = Action::where('modul_id', $library->id)->get();
-        $this->assertCount(5, $actions);
+        $this->assertCount(18, $actions);
         $this->assertTrue($actions->every(fn (Action $a) => $a->executor === Executor::Ansible && filled($a->descripcio)));
-        $this->assertSame('Windows', $actions->first()->block->titol);
+        $this->assertSame(
+            ['Windows' => 8, 'Linux' => 7, 'Proxmox' => 3],
+            $actions->groupBy(fn (Action $a) => $a->block->titol)->map->count()->all(),
+        );
+        $this->assertSame(18, $actions->pluck('nom')->unique()->count());
     }
 
     public function test_seeding_twice_changes_nothing(): void
     {
         $this->seed(LibraryCatalogSeeder::class);
 
-        $this->assertSame(5, Action::where('modul_id', Library::module()->id)->count());
+        $this->assertSame(18, Action::where('modul_id', Library::module()->id)->count());
         $this->assertTrue(Action::where('modul_id', Library::module()->id)->get()->every(fn (Action $a) => $a->versions()->count() === 1));
     }
 
@@ -93,7 +97,7 @@ class LibraryCatalogSeederTest extends TestCase
             mkdir($dir);
             file_put_contents("{$dir}/inventari.ini", "[estacio_windows]\nprova ansible_host=192.0.2.1\n");
             file_put_contents("{$dir}/play.yml", HostsRewriter::forLaunch(Executor::Ansible, $version->codi, ['estacio_windows']));
-            file_put_contents("{$dir}/params.json", json_encode(Params::values($version->parametres)));
+            file_put_contents("{$dir}/params.json", json_encode((object) Params::values($version->parametres)));
 
             $process = new Process(['ansible-playbook', '-i', "{$dir}/inventari.ini", '-e', "@{$dir}/params.json", '--syntax-check', "{$dir}/play.yml"]);
             $process->run();
