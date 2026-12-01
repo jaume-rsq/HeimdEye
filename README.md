@@ -672,6 +672,31 @@ Menú Accions → Llista d'accions (`/admin/accions`):
 - En llançar per a un sol alumne, els paràmetres es mostren calculats amb les seves variables
   (`{{ ordre }}`...) i es poden modificar. Només s'envien els que difereixen del valor per defecte.
 
+### Desplegaments
+
+Per garantir que una acció acaba aplicada a tots els alumnes triats, encara que algun equip
+estigui apagat o falli. A **Executar** es marca «Fins que tots estiguin bé» i es tria cada quant es
+reintenta (minuts o hores; 1 h per defecte) i fins quan (7 dies per defecte; buit = sense límit).
+Es crea un desplegament (`desplegaments`, una fila per alumne a `desplegament_objectius`) i se'n
+llança el primer intent.
+
+- `heimdeye:deployments` (cada minut) mira el resultat del darrer intent de cada alumne: és **bé**
+  si totes les seves execucions són `ok` o `changed` i, si la versió té checks de verificació,
+  si aquests també passen (o surten omesos). Qualsevol altre resultat
+  (`failed`, `error`, `unavailable`, `timeout`, `caducada`...) el deixa **fallant**.
+- Quan toca, torna a llançar l'acció **amb la versió vigent** només als que no estan bé ni en marxa:
+  si es corregeix el codi, el següent intent ja va amb la correcció. Cada intent és un lot normal
+  (`execucions.desplegament_id`) i surt a l'historial de l'acció.
+- S'acaba quan tots estan bé o exclosos (**completat**), quan passa el límit (**límit assolit**,
+  després d'esperar els intents en marxa) o quan el professor l'atura. Qui l'ha creat rep un avís
+  a la campaneta del panell (`notifications`). Un desplegament completat no es reobre: si després
+  canvia l'acció, se'n llança un de nou.
+- De nit (de 20 min abans a 60 min després de `HEIMDEYE_NIGHTLY_AT`) no es llancen intents, perquè
+  els checks nocturns i el desplegament de l'aplicació esperen la cua buida.
+- Menú **Accions → Desplegaments**: llista (per defecte els que estan en curs) i seguiment amb una
+  fila per alumne (estat, intents, versió amb què ha quedat bé, darrer resultat i sortida), i els
+  botons Intentar ara, Interval i límit, Aturar, Reprendre (aturat o al límit) i Excloure/Incloure.
+
 ## Incidències
 
 Una incidència és una avaria intencionada que el professor injecta als equips dels alumnes

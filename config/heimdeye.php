@@ -67,6 +67,10 @@ return [
         'retry_after' => (int) env('HEIMDEYE_RETRY_AFTER', 180),
         'output_limit' => 8192,
         'nightly_at' => env('HEIMDEYE_NIGHTLY_AT', '02:00'),
+        // Desplegaments: no es llancen intents d'aquí a tants minuts abans de la nit fins a tants
+        // després (els checks nocturns i el desplegament de l'aplicació esperen la cua buida).
+        'deployments_quiet_before' => (int) env('HEIMDEYE_DEPLOYMENTS_QUIET_BEFORE', 20),
+        'deployments_quiet_after' => (int) env('HEIMDEYE_DEPLOYMENTS_QUIET_AFTER', 60),
     ],
 
     /*

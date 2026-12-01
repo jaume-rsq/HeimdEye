@@ -12,7 +12,7 @@ class RunBatch extends Model
 {
     protected $table = 'execucions';
 
-    protected $fillable = ['modul_id', 'origen', 'llancat_per', 'data_inici', 'data_fi', 'totals'];
+    protected $fillable = ['modul_id', 'origen', 'llancat_per', 'desplegament_id', 'data_inici', 'data_fi', 'totals'];
 
     protected function casts(): array
     {
@@ -32,6 +32,11 @@ class RunBatch extends Model
     public function triggeredBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'llancat_per');
+    }
+
+    public function deployment(): BelongsTo
+    {
+        return $this->belongsTo(Deployment::class, 'desplegament_id');
     }
 
     public function runs(): HasMany

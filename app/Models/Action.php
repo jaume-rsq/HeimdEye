@@ -61,6 +61,11 @@ class Action extends Model
         return $this->hasMany(ActionRun::class, 'accio_id');
     }
 
+    public function deployments(): HasMany
+    {
+        return $this->hasMany(Deployment::class, 'accio_id');
+    }
+
     /**
      * Posició dins del mòdul, com als checks: número del bloc i posició de l'acció (2.3). Sense
      * bloc, només la posició. És l'ordre en què el professor les llança. Cal tenir carregat block.
