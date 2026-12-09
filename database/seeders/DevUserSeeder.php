@@ -23,10 +23,10 @@ class DevUserSeeder extends Seeder
 
         $user = User::updateOrCreate(
             ['email' => self::EMAIL],
-            ['nom' => 'Usuari de prova', 'password' => 'password', 'rol' => Role::Admin, 'es_actiu' => true],
+            ['nom' => 'Usuari de prova', 'password' => 'password', 'rol' => Role::Admin, 'es_admin' => true, 'es_actiu' => true],
         );
         foreach (Module::all() as $module) {
-            $module->teachers()->syncWithoutDetaching([$user->id]);
+            $module->addTeacher($user);
         }
     }
 }

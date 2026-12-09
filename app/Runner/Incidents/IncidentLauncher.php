@@ -140,7 +140,7 @@ class IncidentLauncher
             'estat' => IncidentStatus::Pendent,
         ])));
 
-        $students = Student::whereKey($studentIds)->orderBy('num_taula')->get();
+        $students = Student::whereKey($studentIds)->orderBy('ordre')->get();
         try {
             $batch = $this->actions->prepareBatch(
                 $option->action,

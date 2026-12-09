@@ -270,7 +270,7 @@ tutorial_servers() {
     done
 }
 
-# Noms dels servidors del tutorial (ip_servidor = alumne{{num_taula}}) i del sandbox.
+# Noms dels servidors del tutorial (ip_servidor = alumne{{ordre}}) i del sandbox.
 hosts_file() {
     incus exec "$1" -- sh -c 'sed -i "/# heimdeye-lab$/d" /etc/hosts && cat >> /etc/hosts' <<'EOF'
 10.255.1.1 alumne01 # heimdeye-lab

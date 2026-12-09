@@ -113,7 +113,7 @@ class AgentEditorTests
             $row = self::row($status->value, $status->getColor(), Masker::mask(AgentResult::message($output), $mask), AgentResult::maskedOutput($output, $mask));
         }
 
-        $test->update(['estat' => 'feta', 'resultat' => $row]);
+        $test->update(['estat' => 'feta', 'resultat' => $row, ...AgentWork::CLEARED]);
         $this->publish($test->clau);
     }
 
@@ -132,12 +132,23 @@ class AgentEditorTests
 
         $tests = $query->get();
         foreach ($tests as $test) {
-            $status = $test->tipus === 'check' ? CheckStatus::Unavailable : ActionStatus::Caducada;
-            $test->update(['estat' => 'caducada', 'resultat' => self::row($status->value, $status->getColor(), $message)]);
-            $this->publish($test->clau);
+            $this->close($test, $message);
         }
 
         return $tests->count();
+    }
+
+    /** Tanca una prova que l'agent ha recollit però de la qual no ha tornat el resultat a temps. */
+    public function lose(AgentEditorTest $test): void
+    {
+        $this->close($test, 'L\'agent ha recollit la prova però no n\'ha tornat el resultat');
+    }
+
+    private function close(AgentEditorTest $test, string $message): void
+    {
+        $status = $test->tipus === 'check' ? CheckStatus::Unavailable : ActionStatus::Caducada;
+        $test->update(['estat' => 'caducada', 'resultat' => self::row($status->value, $status->getColor(), $message), ...AgentWork::CLEARED]);
+        $this->publish($test->clau);
     }
 
     /** Quan ja no queda cap rol pendent de la prova, en deixa el resultat a la memòria cau. */

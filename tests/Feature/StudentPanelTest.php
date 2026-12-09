@@ -34,7 +34,7 @@ class StudentPanelTest extends TestCase
         parent::setUp();
 
         $this->module = Module::where('codi', '9991')->firstOrFail();
-        $this->student = $this->module->students()->orderBy('num_taula')->firstOrFail();
+        $this->student = $this->module->students()->orderBy('ordre')->firstOrFail();
         $this->actingAs(User::create(['nom' => 'Prof', 'email' => 'prof@example.com', 'password' => 'secret', 'rol' => Role::Teacher, 'es_actiu' => true]));
     }
 
@@ -55,7 +55,7 @@ class StudentPanelTest extends TestCase
     public function test_the_panel_shows_each_value_with_its_chain_of_levels(): void
     {
         Variable::create(['nivell' => Level::Global, 'clau' => 'xarxa_lan', 'valor' => '10.0.0.0/8']);
-        $this->student->update(['variables' => ['ip_router' => '198.51.100.99']]);
+        $this->student->update(['variables' => [...$this->student->variables, 'ip_router' => '198.51.100.99']]);
 
         $panel = $this->page()->mountAction('student', ['alumne' => $this->student->id])->assertActionMounted('student')
             ->instance()->studentPanel($this->student->id);
@@ -193,7 +193,7 @@ class StudentPanelTest extends TestCase
 
     public function test_agent_tokens_are_generated_in_bulk(): void
     {
-        [$with, $without] = $this->module->students()->orderBy('num_taula')->take(2)->get()->all();
+        [$with, $without] = $this->module->students()->orderBy('ordre')->take(2)->get()->all();
         $with->forceFill(['token_agent' => 'tok-vell'])->save();
         $without->forceFill(['token_agent' => null])->save();
 

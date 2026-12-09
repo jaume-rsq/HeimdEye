@@ -3,6 +3,12 @@
 return [
 
     /*
+    | Quina instància és: production o staging. A staging les icones són vermelles, per no
+    | confondre-la amb producció.
+    */
+    'environment' => env('HEIMDEYE_ENVIRONMENT', 'production'),
+
+    /*
     | Primer usuari administrador que crea el seeder. En producció entra amb
     | Cloudflare Access, que l'identifica pel correu.
     */
@@ -61,6 +67,10 @@ return [
         'retry_after' => (int) env('HEIMDEYE_RETRY_AFTER', 180),
         'output_limit' => 8192,
         'nightly_at' => env('HEIMDEYE_NIGHTLY_AT', '02:00'),
+        // Desplegaments: no es llancen intents d'aquí a tants minuts abans de la nit fins a tants
+        // després (els checks nocturns i el desplegament de l'aplicació esperen la cua buida).
+        'deployments_quiet_before' => (int) env('HEIMDEYE_DEPLOYMENTS_QUIET_BEFORE', 20),
+        'deployments_quiet_after' => (int) env('HEIMDEYE_DEPLOYMENTS_QUIET_AFTER', 60),
     ],
 
     /*
@@ -100,7 +110,10 @@ return [
     |   caducar (es pot afinar per acció amb accions.caducitat_agent_seg).
     | - test_expiry_seconds: el mateix per a les proves de l'editor (botó Provar), que el professor espera.
     | - inactive_after_seconds: sense batec (long poll), una instància es marca inactiva i se li
-    |   cancel·len les feines en curs.
+    |   cancel·len les feines en curs. No compta si té una feina recollida dins del seu temps (mentre
+    |   l'executa, l'agent no fa long poll); els resultats i la consola també compten com a batec.
+    | - result_margin_seconds: una feina recollida sense resultat passat el seu temps màxim més
+    |   aquest marge es dona per perduda (l'agent s'ha reiniciat o no ha pogut enviar el resultat).
     | - poll_hold_seconds: temps que el servidor manté oberta la petició de long poll esperant feina.
     | Consola interactiva (App\Http\Controllers\Api\AgentConsoleController):
     | - console_pickup_seconds: segons que una sessió espera que l'agent la reculli abans de caducar.
@@ -115,6 +128,7 @@ return [
         'expiry_seconds' => (int) env('HEIMDEYE_AGENT_EXPIRY', 900),
         'test_expiry_seconds' => (int) env('HEIMDEYE_AGENT_TEST_EXPIRY', 120),
         'inactive_after_seconds' => (int) env('HEIMDEYE_AGENT_INACTIVE_AFTER', 300),
+        'result_margin_seconds' => (int) env('HEIMDEYE_AGENT_RESULT_MARGIN', 120),
         'poll_hold_seconds' => (int) env('HEIMDEYE_AGENT_POLL_HOLD', 25),
         'console_pickup_seconds' => (int) env('HEIMDEYE_AGENT_CONSOLE_PICKUP', 120),
         'console_idle_seconds' => (int) env('HEIMDEYE_AGENT_CONSOLE_IDLE', 600),
@@ -126,7 +140,7 @@ return [
     */
     'ansible' => [
         'playbook_bin' => env('HEIMDEYE_ANSIBLE_PLAYBOOK', 'ansible-playbook'),
-        'student_group' => 'taula{{num_taula}}',
+        'student_group' => 'taula{{ordre}}',
     ],
 
 ];

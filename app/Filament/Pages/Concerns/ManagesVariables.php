@@ -138,8 +138,8 @@ trait ManagesVariables
     /** Alumnes per previsualitzar un valor (només amb un mòdul triat). */
     protected function previewStudents()
     {
-        return $this->module?->students()->where('es_actiu', true)->orderBy('num_taula')->get()
-            ->mapWithKeys(fn (Student $s) => [$s->id => sprintf('%02d · %s', $s->num_taula, $s->nom_complet)]) ?? collect();
+        return $this->module?->students()->where('es_actiu', true)->orderBy('ordre')->get()
+            ->mapWithKeys(fn (Student $s) => [$s->id => $s->label()]) ?? collect();
     }
 
     /** Com queda la variable per a un alumne amb el valor del formulari, sense desar-lo. */

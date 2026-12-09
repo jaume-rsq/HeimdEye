@@ -17,7 +17,7 @@ class DemoSeeder extends Seeder
     {
         User::updateOrCreate(
             ['email' => config('heimdeye.admin.email')],
-            ['nom' => config('heimdeye.admin.name'), 'rol' => Role::Admin, 'es_actiu' => true],
+            ['nom' => config('heimdeye.admin.name'), 'rol' => Role::Admin, 'es_admin' => true, 'es_actiu' => true],
         );
 
         $this->call(TutorialSeeder::class);

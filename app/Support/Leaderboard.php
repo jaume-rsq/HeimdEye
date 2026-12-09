@@ -44,9 +44,9 @@ class Leaderboard
             ->values();
         $required = $checks->where('tipus', CheckKind::Required);
 
-        $students = $module->students()->where('es_actiu', true)
-            ->when($groupId, fn ($q) => $q->where('grup_id', $groupId))
-            ->orderBy('num_taula')->get();
+        $students = $module->students()->onlyStudents()->where('es_actiu', true)
+            ->when($groupId, fn ($q) => $q->inGroup($groupId))
+            ->orderBy('ordre')->get();
         $states = CheckStudent::whereIn('check_id', $checks->keys())
             ->whereIn('alumne_id', $students->modelKeys())
             ->get()
@@ -60,7 +60,7 @@ class Leaderboard
 
             return [
                 'student' => $student,
-                'nom_public' => filled($student->alies) ? $student->alies : sprintf('Taula %02d', $student->num_taula),
+                'nom_public' => $student->publicName(),
                 'punts' => round((float) $points, 2),
                 'obligatoris' => $requiredDone,
                 'obligatoris_total' => $required->count(),
@@ -73,8 +73,8 @@ class Leaderboard
                 'darrer_assoliment' => $passed->pluck('data_primer_assoliment')->filter()->max(),
             ];
         })
-            ->sort(fn (array $a, array $b) => [$b['punts'], $a['darrer_assoliment']?->getTimestamp() ?? PHP_INT_MAX, $a['student']->num_taula]
-                <=> [$a['punts'], $b['darrer_assoliment']?->getTimestamp() ?? PHP_INT_MAX, $b['student']->num_taula])
+            ->sort(fn (array $a, array $b) => [$b['punts'], $a['darrer_assoliment']?->getTimestamp() ?? PHP_INT_MAX, $a['student']->ordre]
+                <=> [$a['punts'], $b['darrer_assoliment']?->getTimestamp() ?? PHP_INT_MAX, $b['student']->ordre])
             ->values()
             ->map(fn (array $row, int $i) => ['posicio' => $i + 1, ...$row])
             ->all();
@@ -89,7 +89,7 @@ class Leaderboard
     /** Punts que dona ara un check a un alumne. Sense data d'assoliment (l'ha marcat el professor): sense bonus. */
     public static function points(Check $check, ?CheckStudent $state): float
     {
-        if ($state === null || ! $state->isAchieved()) {
+        if ($check->isIncident() || $state === null || ! $state->isAchieved()) {
             return 0;
         }
 
@@ -99,12 +99,19 @@ class Leaderboard
     /** Punts màxims d'un check: amb el bonus, si té data límit. */
     public static function maxPoints(Check $check): float
     {
+        if ($check->isIncident()) {
+            return 0;
+        }
+
         return $check->data_limit ? $check->pointsFor($check->data_limit) : (float) $check->punts;
     }
 
-    /** Un check compta si està activat a mà, o si no està desactivat i ja ha començat. */
+    /** Un check compta si està activat a mà, o si no està desactivat i ja ha començat. Els d'incidència, mai. */
     public static function counts(Check $check, ?CarbonInterface $day = null): bool
     {
+        if ($check->isIncident()) {
+            return false;
+        }
         if ($check->es_actiu !== null) {
             return $check->es_actiu;
         }

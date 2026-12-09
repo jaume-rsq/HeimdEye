@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\HostSystem;
 use App\Enums\Level;
 use App\Models\Concerns\HasOwnVariables;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,7 +22,7 @@ class HostType extends Model
 
     protected $fillable = [
         'nivell', 'curs_id', 'modul_id', 'nom', 'grup_ansible', 'es_unic', 'nom_host', 'adreca',
-        'variables_connexio', 'secret_acces_id', 'posicio',
+        'variables_connexio', 'secret_acces_id', 'posicio', 'sistema',
     ];
 
     protected $attributes = [
@@ -34,6 +35,7 @@ class HostType extends Model
         return [
             'nivell' => Level::class,
             'es_unic' => 'boolean',
+            'sistema' => HostSystem::class,
         ];
     }
 
@@ -80,6 +82,12 @@ class HostType extends Model
     }
 
     /** Un sol equip per a tothom, no un per alumne. */
+    /** Es connecta per SSH (el que pot fer servir l'executor ssh): no WinRM, httpapi... */
+    public function connectsBySsh(): bool
+    {
+        return ($this->variables_connexio['ansible_connection'] ?? 'ssh') === 'ssh';
+    }
+
     public function isUnique(): bool
     {
         return (bool) $this->es_unic;

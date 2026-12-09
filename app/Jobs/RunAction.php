@@ -11,6 +11,7 @@ use App\Models\RunBatch;
 use App\Models\Student;
 use App\Models\User;
 use App\Runner\ActionRunner;
+use App\Runner\CheckRunner;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
@@ -52,11 +53,11 @@ class RunAction implements ShouldQueue
 
     public function handle(ActionRunner $runner): void
     {
-        $this->save($runner->runFor($this->action, $this->version, $this->student, $this->hostTypes, $this->params, $this->checkMode));
+        $this->save($runner->runFor($this->action, $this->version, $this->student, $this->hostTypes, $this->params, $this->checkMode, $this->batch->module));
 
         if ($this->verification) {
             foreach (Check::whereIn('id', $this->version->checks_verificacio ?? [])->get() as $check) {
-                RunCheck::dispatch($this->verification, $check, $this->student);
+                app(CheckRunner::class)->dispatchInto($this->verification, $check, $this->student, $this->user);
             }
         }
     }

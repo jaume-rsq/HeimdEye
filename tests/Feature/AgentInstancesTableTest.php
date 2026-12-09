@@ -51,7 +51,7 @@ class AgentInstancesTableTest extends TestCase
     public function test_instances_of_other_courses_are_hidden(): void
     {
         $otherYear = AcademicYear::create(['nom' => 'Curs vell', 'data_inici' => '2020-09-01', 'data_fi' => '2021-06-30', 'es_actual' => false]);
-        $otherStudent = Student::create(['curs_id' => $otherYear->id, 'cicle_id' => $this->student->cicle_id, 'usuari' => 'vell01', 'nom_complet' => 'Alumne Vell', 'num_taula' => 1, 'x' => 0, 'es_actiu' => true]);
+        $otherStudent = Student::create(['curs_id' => $otherYear->id, 'cicle_id' => $this->student->cicle_id, 'usuari' => 'vell01', 'nom_complet' => 'Alumne Vell', 'ordre' => 1, 'es_actiu' => true]);
         $old = AgentInstance::create(['alumne_id' => $otherStudent->id, 'hostname' => 'old', 'estat' => 'activa', 'darrer_batec' => now()]);
 
         Livewire::test(ListAgentInstances::class)

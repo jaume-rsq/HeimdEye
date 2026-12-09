@@ -3,6 +3,8 @@
 namespace App\Runner;
 
 use App\Enums\Executor;
+use App\Runner\Ansible\Playbook;
+use InvalidArgumentException;
 
 /**
  * Canvia els equips on va el codi sense tocar-ne la resta: la capçalera "# hosts:" (ssh i agent)
@@ -11,6 +13,53 @@ use App\Enums\Executor;
  */
 final class HostsRewriter
 {
+    /**
+     * Valor de "# hosts:" (o del hosts: dels plays) d'una acció genèrica: els equips es trien en
+     * executar-la i el codi es reescriu amb els triats abans d'executar-lo.
+     */
+    public const CHOOSE = 'triar_abans_executar';
+
+    /** El codi diu que els equips es trien en executar-lo. */
+    public static function choosesAtLaunch(Executor $executor, string $code): bool
+    {
+        return in_array(self::CHOOSE, match ($executor) {
+            Executor::Ssh, Executor::Agent => CodeHeaders::parse($code)->hosts,
+            Executor::Ansible => self::playGroups($code),
+            default => [],
+        }, true);
+    }
+
+    /**
+     * El codi a executar: si tria els equips en executar-lo, amb els triats; si no, tal com és.
+     *
+     * @param  list<string>  $hosts  tipus d'equip (o rols d'agent) triats
+     *
+     * @throws InvalidArgumentException si en cal triar i no se n'ha triat cap
+     */
+    public static function forLaunch(Executor $executor, string $code, array $hosts): string
+    {
+        if (! self::choosesAtLaunch($executor, $code)) {
+            return $code;
+        }
+        if (array_filter(array_map('trim', $hosts)) === []) {
+            throw new InvalidArgumentException($executor === Executor::Agent
+                ? 'Cal triar els rols (hostname) de les instàncies on executar l\'acció'
+                : 'Cal triar els tipus d\'equip on executar l\'acció');
+        }
+
+        return self::rewrite($executor, $code, $hosts);
+    }
+
+    /** @return list<string> */
+    private static function playGroups(string $code): array
+    {
+        try {
+            return Playbook::parse($code)->hostGroups();
+        } catch (InvalidArgumentException) {
+            return [];
+        }
+    }
+
     /** @param  list<string>  $hosts  grups (o rols d'agent) on ha d'anar el codi */
     public static function rewrite(Executor $executor, string $code, array $hosts): string
     {

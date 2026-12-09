@@ -21,6 +21,7 @@ use App\Runner\ActionRunner;
 use App\Runner\CheckRunner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AgentApiTest extends TestCase
@@ -346,5 +347,142 @@ class AgentApiTest extends TestCase
 
         $this->assertSame('inactiva', $instance->fresh()->estat);
         $this->assertSame(ActionStatus::Caducada, ActionRun::where('accio_id', $action->id)->sole()->estat);
+    }
+
+    /** Registra l'instància «web» i en recull la primera feina; torna les capçaleres i l'id. */
+    private function claim(Student $student): array
+    {
+        $headers = ['Authorization' => 'Bearer '.$student->regenerateAgentToken()];
+        $this->postJson('/api/agent/register', ['hostname' => 'web'], $headers)->assertOk();
+        $taskId = $this->getJson('/api/agent/poll?hostname=web', $headers)->assertOk()->json('task.id');
+        $this->assertNotNull($taskId);
+
+        return [$headers, $taskId];
+    }
+
+    public function test_an_instance_running_a_long_job_is_not_marked_inactive(): void
+    {
+        $action = $this->agentAction();
+        $action->currentVersion->update(['temps_max_seg' => 300]);
+        $student = $this->student();
+        app(ActionRunner::class)->launch($action->fresh(), collect([$student]));
+        [$headers, $taskId] = $this->claim($student);
+        $instance = AgentInstance::where('alumne_id', $student->id)->sole();
+
+        // Fa 6 minuts que l'agent va recollir l'acció de 300 s: encara és dins del temps més el marge.
+        $this->travel(6)->minutes();
+        Artisan::call('heimdeye:agent-prune');
+
+        $this->assertSame('activa', $instance->fresh()->estat);
+        $this->assertSame(ActionStatus::Pendent, ActionRun::find($taskId)->estat);
+
+        // El resultat arriba i s'accepta; també compta com a batec.
+        $this->postJson('/api/agent/result', ['task_id' => $taskId, 'exit_code' => 0, 'output' => 'ok'], $headers)->assertOk();
+        $this->assertSame(ActionStatus::Ok, ActionRun::find($taskId)->estat);
+        $this->assertTrue($instance->fresh()->darrer_batec->greaterThan(now()->subSeconds(5)));
+    }
+
+    public function test_a_claimed_job_without_result_is_closed_as_lost(): void
+    {
+        $check = $this->agentCheck();
+        $student = $this->student();
+        app(CheckRunner::class)->launch($check, collect([$student]));
+        [$headers] = $this->claim($student);
+
+        // L'agent continua viu (fa long poll) però la feina no torna mai: temps 30 s + marge 120 s.
+        $this->travel(3)->minutes();
+        $this->getJson('/api/agent/poll?hostname=web', $headers)->assertOk();
+        Artisan::call('heimdeye:agent-prune');
+
+        $feina = AgentTask::where('check_id', $check->id)->sole();
+        $this->assertSame('caducada', $feina->estat);
+        $this->assertNull($feina->payload_agent);
+        $run = CheckRun::where('check_id', $check->id)->sole();
+        $this->assertSame(CheckStatus::Unavailable, $run->estat);
+        $this->assertStringContainsString('no n\'ha tornat el resultat', $run->missatge);
+    }
+
+    public function test_a_lost_action_is_expired(): void
+    {
+        $action = $this->agentAction();
+        $student = $this->student();
+        app(ActionRunner::class)->launch($action, collect([$student]));
+        [, $taskId] = $this->claim($student);
+
+        $this->travel(3)->minutes();
+        Artisan::call('heimdeye:agent-prune');
+
+        $run = ActionRun::find($taskId);
+        $this->assertSame(ActionStatus::Caducada, $run->estat);
+        $this->assertStringContainsString('no n\'ha tornat el resultat', $run->sortida);
+    }
+
+    public function test_console_requests_count_as_heartbeat(): void
+    {
+        $student = $this->student();
+        $headers = ['Authorization' => 'Bearer '.$student->regenerateAgentToken()];
+        $instance = AgentInstance::create(['alumne_id' => $student->id, 'hostname' => 'web', 'estat' => 'activa', 'darrer_batec' => now()->subMinutes(4)]);
+        $session = ConsoleSession::create(['alumne_id' => $student->id, 'instancia_id' => $instance->id, 'rol_agent' => 'web', 'estat' => 'activa', 'darrera_activitat' => now()]);
+
+        $this->getJson("/api/agent/console/{$session->id}/pull", $headers)->assertOk();
+        $this->travel(2)->minutes();
+        Artisan::call('heimdeye:agent-prune');
+
+        $this->assertSame('activa', $instance->fresh()->estat);
+    }
+
+    public function test_an_agent_action_launches_its_verification_checks_when_it_finishes(): void
+    {
+        $check = $this->agentCheck();
+        $action = $this->agentAction();
+        $action->currentVersion->update(['checks_verificacio' => [$check->id]]);
+        $student = $this->student();
+        app(ActionRunner::class)->launch($action->fresh(), collect([$student]));
+        [$headers, $taskId] = $this->claim($student);
+
+        $this->assertSame(0, AgentTask::where('check_id', $check->id)->count());
+        $this->postJson('/api/agent/result', ['task_id' => $taskId, 'exit_code' => 0, 'output' => 'ok'], $headers)->assertOk();
+
+        // El check de verificació és d'agent: queda com a feina pendent al lot de verificació.
+        $feina = AgentTask::where('check_id', $check->id)->sole();
+        $this->assertSame('pendent', $feina->estat);
+        $this->assertSame(ActionRun::find($taskId)->execucio_verificacio_id, $feina->execucio_id);
+        $this->assertSame(0, CheckRun::where('check_id', $check->id)->count());
+    }
+
+    public function test_a_server_action_queues_agent_verification_checks_for_the_agent(): void
+    {
+        $check = $this->agentCheck();
+        $action = Action::create([
+            'modul_id' => Module::where('codi', '9991')->sole()->id,
+            'nom' => 'Acció local', 'executor' => Executor::Local, 'posicio' => 2,
+        ]);
+        $action->versions()->create(['versio' => 1, 'codi' => 'true', 'temps_max_seg' => 30, 'checks_verificacio' => [$check->id]]);
+        $student = $this->student();
+
+        app(ActionRunner::class)->launch($action->fresh(), collect([$student]), sync: true);
+
+        // Abans es posava a la cua del servidor i desava un error que tapava l'estat de l'alumne.
+        $this->assertSame('pendent', AgentTask::where('check_id', $check->id)->sole()->estat);
+        $this->assertSame(0, CheckRun::where('check_id', $check->id)->where('estat', CheckStatus::Error)->count());
+    }
+
+    public function test_agent_payloads_are_encrypted_and_cleared_when_done(): void
+    {
+        $action = $this->agentAction();
+        $student = $this->student();
+        app(ActionRunner::class)->launch($action, collect([$student]));
+        $run = ActionRun::where('accio_id', $action->id)->sole();
+
+        $raw = DB::table('execucions_accio')->where('id', $run->id)->value('payload_agent');
+        $this->assertStringNotContainsString('198.51.100.19', $raw);
+        $this->assertSame('198.51.100.19', $run->payload_agent['env']['HE_IP_PVE']);
+
+        [$headers, $taskId] = $this->claim($student);
+        $this->postJson('/api/agent/result', ['task_id' => $taskId, 'exit_code' => 0, 'output' => 'ok'], $headers)->assertOk();
+
+        $run->refresh();
+        $this->assertNull($run->payload_agent);
+        $this->assertNull($run->mascara_agent);
     }
 }

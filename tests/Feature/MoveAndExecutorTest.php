@@ -41,7 +41,7 @@ class MoveAndExecutorTest extends TestCase
         $this->other = $this->module->replicate()->fill(['codi' => '9992', 'nom' => 'Un altre mòdul']);
         $this->other->save();
         $this->teacher = User::create(['nom' => 'Prof', 'email' => 'prof@example.com', 'password' => 'secret', 'rol' => Role::Teacher, 'es_actiu' => true]);
-        $this->teacher->modules()->attach([$this->module->id, $this->other->id]);
+        $this->teacher->teach([$this->module->id, $this->other->id]);
         $this->actingAs($this->teacher);
     }
 

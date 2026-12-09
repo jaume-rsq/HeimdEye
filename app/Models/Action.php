@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Executor;
+use App\Enums\HostSystem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,13 +15,14 @@ class Action extends Model
 {
     protected $table = 'accions';
 
-    protected $fillable = ['modul_id', 'bloc_id', 'tasca_id', 'nom', 'descripcio', 'executor', 'posicio', 'caducitat_agent_seg', 'es_incidencia'];
+    protected $fillable = ['modul_id', 'bloc_id', 'tasca_id', 'nom', 'descripcio', 'executor', 'posicio', 'caducitat_agent_seg', 'es_incidencia', 'sistema'];
 
     protected function casts(): array
     {
         return [
             'executor' => Executor::class,
             'es_incidencia' => 'boolean',
+            'sistema' => HostSystem::class,
         ];
     }
 
@@ -59,6 +61,11 @@ class Action extends Model
     public function runs(): HasMany
     {
         return $this->hasMany(ActionRun::class, 'accio_id');
+    }
+
+    public function deployments(): HasMany
+    {
+        return $this->hasMany(Deployment::class, 'accio_id');
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CheckKind;
 use App\Enums\Executor;
+use App\Enums\HostSystem;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -19,7 +20,7 @@ class Check extends Model
 
     protected $fillable = [
         'tasca_id', 'nom', 'descripcio', 'info', 'executor', 'tipus', 'punts',
-        'es_actiu', 'actiu_des', 'actiu_fins', 'data_limit', 'bonus_puntualitat_pct', 'posicio',
+        'es_actiu', 'actiu_des', 'actiu_fins', 'data_limit', 'bonus_puntualitat_pct', 'posicio', 'sistema',
     ];
 
     protected function casts(): array
@@ -31,7 +32,35 @@ class Check extends Model
             'actiu_des' => 'date',
             'actiu_fins' => 'date',
             'data_limit' => 'datetime',
+            'sistema' => HostSystem::class,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Un check d'incidència no puntua mai, ni té dates, ni està «actiu»: el llança el seguiment
+        // de la incidència i l'alumne el pot verificar mentre té l'avaria oberta.
+        static::saving(function (Check $check) {
+            if ($check->isIncident()) {
+                $check->punts = 0;
+                $check->bonus_puntualitat_pct = 0;
+                $check->es_actiu = false;
+                $check->actiu_des = null;
+                $check->actiu_fins = null;
+                $check->data_limit = null;
+            }
+        });
+    }
+
+    public function isIncident(): bool
+    {
+        return $this->tipus === CheckKind::Incident;
+    }
+
+    /** Tots menys els d'incidència: els que puntuen i s'executen sols o en bloc. */
+    public function scopeWithoutIncidents(Builder $query): Builder
+    {
+        return $query->where('checks.tipus', '!=', CheckKind::Incident->value);
     }
 
     public function task(): BelongsTo

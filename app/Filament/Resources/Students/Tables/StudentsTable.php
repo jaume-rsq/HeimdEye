@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\Students\Tables;
 
+use App\Enums\MemberRole;
 use App\Filament\Support\ScopeFilters;
 use App\Models\Group;
 use App\Models\Student;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -15,6 +17,7 @@ use Filament\Schemas\Components\Text;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,19 +29,26 @@ class StudentsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->defaultSort('num_taula')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('group'))
+            ->defaultSort('ordre')
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('groups'))
             ->columns([
-                TextColumn::make('num_taula')->label('Taula')->formatStateUsing(fn ($state) => sprintf('%02d', $state))->sortable(),
+                TextColumn::make('ordre')->label('Ordre')->formatStateUsing(fn ($state) => sprintf('%02d', $state))->placeholder('—')->sortable(),
+                TextColumn::make('rol')->label('Rol')->badge()
+                    ->formatStateUsing(fn (MemberRole $state) => $state->label())
+                    ->color(fn (MemberRole $state) => match ($state) {
+                        MemberRole::CourseAdmin => 'danger',
+                        MemberRole::Teacher => 'warning',
+                        MemberRole::Student => 'gray',
+                    }),
                 TextColumn::make('usuari')->searchable()->sortable(),
                 TextColumn::make('nom_complet')->label('Nom')->searchable()->sortable()->grow()->wrap(),
                 TextColumn::make('alies')->label('Àlies')->placeholder('—'),
-                TextColumn::make('x')->label('X')->sortable(),
-                TextColumn::make('group.codi')->label('Grup')->placeholder('—')->sortable(),
-                TextColumn::make('modules.codi')->label('Mòduls')->badge(),
+                TextColumn::make('groups.codi')->label('Grups')->badge()->color('gray')->placeholder('—'),
+                TextColumn::make('modules.codi')->label('Mòduls propis')->badge(),
+                TextColumn::make('readModules.codi')->label('Aliens')->badge()->color('gray')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('own_variables_count')
                     ->label('Variables')
-                    ->tooltip('Variables pròpies de l\'alumne')
+                    ->tooltip('Variables pròpies de la persona')
                     ->alignCenter()
                     ->grow(false)
                     ->counts('ownVariables')
@@ -49,8 +59,9 @@ class StudentsTable
                 // Sense relationship(): Filament hi fa un "select distinct moduls.*" i Postgres no
                 // sap comparar la columna json "combina".
                 ScopeFilters::course('curs_id', fn (Builder $q, int $id) => $q->where('curs_id', $id), children: ['grup_id', 'modul']),
-                ScopeFilters::group('grup_id', 'curs_id', fn (Builder $q, int $id) => $q->where('grup_id', $id)),
-                ScopeFilters::module('modul', 'curs_id', fn (Builder $q, int $id) => $q->whereHas('modules', fn (Builder $m) => $m->whereKey($id))),
+                ScopeFilters::group('grup_id', 'curs_id', fn (Builder $q, int $id) => $q->inGroup($id), children: ['modul']),
+                ScopeFilters::module('modul', 'curs_id', fn (Builder $q, int $id) => $q->whereHas('modules', fn (Builder $m) => $m->whereKey($id)), group: 'grup_id'),
+                SelectFilter::make('rol')->label('Rol')->options(MemberRole::options()),
                 TernaryFilter::make('es_actiu')->label('Actiu')->default(true),
             ])
             ->recordActions([
@@ -61,21 +72,30 @@ class StudentsTable
                     ->label('Marcar inactius')
                     ->icon(Heroicon::OutlinedPauseCircle)
                     ->requiresConfirmation()
-                    ->modalDescription('Deixen de sortir a les execucions i al leaderboard. No s\'esborra res.')
+                    ->modalDescription('Deixen de sortir a les execucions, al Seguiment i al leaderboard. No s\'esborra res.')
                     ->action(fn (Collection $records) => Student::whereKey($records->modelKeys())->update(['es_actiu' => false]))
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('grup')
-                    ->label('Posar al grup')
+                    ->label('Grups')
                     ->icon(Heroicon::OutlinedUserGroup)
+                    ->modalHeading('Afegir o treure d\'un grup')
                     ->schema([
                         Select::make('grup_id')
                             ->label('Grup')
                             ->options(fn () => Group::with('academicYear')->orderBy('codi')->get()->mapWithKeys(fn (Group $g) => [$g->id => "{$g->label()} ({$g->academicYear->nom})"]))
-                            ->placeholder('Cap (treure del grup)'),
+                            ->required(),
+                        Radio::make('accio')
+                            ->hiddenLabel()
+                            ->options(['afegir' => 'Afegir al grup', 'treure' => 'Treure del grup'])
+                            ->default('afegir')
+                            ->inline()
+                            ->required(),
                     ])
                     ->action(function (Collection $records, array $data) {
-                        Student::whereKey($records->modelKeys())->update(['grup_id' => $data['grup_id'] ?: null]);
-                        Notification::make()->success()->title($records->count().' '.($records->count() === 1 ? 'alumne canviat' : 'alumnes canviats').' de grup')->send();
+                        $records->each(fn (Student $s) => $data['accio'] === 'treure'
+                            ? $s->groups()->detach($data['grup_id'])
+                            : $s->groups()->syncWithoutDetaching([$data['grup_id']]));
+                        Notification::make()->success()->title($records->count().' '.($records->count() === 1 ? 'persona canviada' : 'persones canviades').' de grup')->send();
                     })
                     ->deselectRecordsAfterCompletion(),
                 // Token de l'agent per a tots els marcats; per defecte, només als que no en tenen.
@@ -83,7 +103,7 @@ class StudentsTable
                     ->label('Generar token')
                     ->icon(Heroicon::OutlinedKey)
                     ->modalHeading('Generar token de l\'agent')
-                    ->modalDescription('Es genera un token per als alumnes marcats que encara no en tenen. La comanda d\'instal·lació surt a la fitxa de cada alumne.')
+                    ->modalDescription('Es genera un token per a les persones marcades que encara no en tenen. La comanda d\'instal·lació surt a la fitxa de cadascuna.')
                     ->modalSubmitActionLabel('Generar')
                     ->schema([
                         Checkbox::make('regenerar')
@@ -110,12 +130,12 @@ class StudentsTable
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
                     ->authorize(fn () => auth()->user()?->can('deleteAny', Student::class))
-                    ->modalHeading(fn (Collection $records) => 'Esborrar '.$records->count().' '.($records->count() === 1 ? 'alumne' : 'alumnes'))
+                    ->modalHeading(fn (Collection $records) => 'Esborrar '.$records->count().' '.($records->count() === 1 ? 'persona' : 'persones'))
                     ->modalDescription('S\'esborraran també totes les seves execucions de checks i accions i els seus assoliments. Si només han deixat el curs, millor marca\'ls com a inactius. No es pot desfer.')
                     ->modalSubmitActionLabel('Esborrar')
                     ->schema(fn (Collection $records) => [
                         Text::make(new HtmlString('<ul style="max-height: 14rem; overflow-y: auto; margin: 0; padding-left: 1.2rem; list-style: disc">'
-                            .$records->sortBy('num_taula')->map(fn (Student $s) => '<li>'.e(sprintf('%02d', $s->num_taula).' · '.$s->usuari.' · '.$s->nom_complet).'</li>')->implode('')
+                            .$records->sortBy('ordre')->map(fn (Student $s) => '<li>'.e($s->orderLabel().' · '.$s->usuari.' · '.$s->nom_complet).'</li>')->implode('')
                             .'</ul>')),
                         TextInput::make('confirmacio')
                             ->label('Escriu «esborrar» per confirmar')
@@ -126,7 +146,7 @@ class StudentsTable
                     ])
                     ->action(function (Collection $records) {
                         $records->each->delete();
-                        Notification::make()->success()->title($records->count().' '.($records->count() === 1 ? 'alumne esborrat' : 'alumnes esborrats'))->send();
+                        Notification::make()->success()->title($records->count().' '.($records->count() === 1 ? 'persona esborrada' : 'persones esborrades'))->send();
                     })
                     ->deselectRecordsAfterCompletion(),
             ]);

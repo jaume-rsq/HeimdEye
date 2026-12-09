@@ -62,7 +62,7 @@ class TutorialSeederTest extends TestCase
 
         foreach ($this->checks()->with('currentVersion', 'task.block.module')->get() as $check) {
             $module = $check->task->block->module;
-            $student = $module->students()->orderBy('num_taula')->firstOrFail();
+            $student = $module->students()->orderBy('ordre')->firstOrFail();
             $context = app(ContextBuilder::class)->build($module, $student, $check->executor, $check->currentVersion->codi, 15);
 
             $this->assertSame('alumne01', $context->env['HE_IP_SERVIDOR'], $check->nom);

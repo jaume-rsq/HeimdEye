@@ -49,7 +49,7 @@ class AcademicStructureSeeder extends Seeder
 
         $admin = User::updateOrCreate(
             ['email' => config('heimdeye.admin.email')],
-            ['nom' => config('heimdeye.admin.name'), 'rol' => Role::Admin],
+            ['nom' => config('heimdeye.admin.name'), 'rol' => Role::Admin, 'es_admin' => true],
         );
 
         $module = Module::updateOrCreate(
@@ -73,12 +73,12 @@ class AcademicStructureSeeder extends Seeder
             'ip_dns' => '10.{{x}}.0.11',
             'ip_dnswin' => '172.{{x}}.0.11',
             'num_base' => '{{ xarxa_aula | octet(4) }}',
-            'nom_taula' => 'Taula{{num_taula}}',
+            'nom_taula' => 'Taula{{ordre}}',
             'nom_dns' => '{{usuari}}',
         ] as $key => $value) {
             $module->variables()->updateOrCreate(['nivell' => Level::Module, 'clau' => $key], ['valor' => $value]);
         }
 
-        $module->teachers()->syncWithoutDetaching([$admin->id]);
+        $module->addTeacher($admin);
     }
 }

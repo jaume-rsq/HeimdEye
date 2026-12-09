@@ -16,6 +16,7 @@ class ActionRun extends Model
         'execucio_id', 'accio_id', 'versio_accio_id', 'alumne_id', 'instancia_id', 'rol_agent',
         'llancat_per', 'es_simulacio', 'estat', 'ok', 'changed', 'failed', 'parametres', 'sortida',
         'data_inici', 'data_fi', 'caduca_a', 'recollit_a', 'payload_agent', 'mascara_agent',
+        'execucio_verificacio_id',
     ];
 
     protected function casts(): array
@@ -24,8 +25,8 @@ class ActionRun extends Model
             'estat' => ActionStatus::class,
             'es_simulacio' => 'boolean',
             'parametres' => 'array',
-            'payload_agent' => 'array',
-            'mascara_agent' => 'array',
+            'payload_agent' => 'encrypted:array',
+            'mascara_agent' => 'encrypted:array',
             'data_inici' => 'datetime',
             'data_fi' => 'datetime',
             'caduca_a' => 'datetime',
@@ -36,6 +37,12 @@ class ActionRun extends Model
     public function batch(): BelongsTo
     {
         return $this->belongsTo(RunBatch::class, 'execucio_id');
+    }
+
+    /** Lot dels checks de verificació que es llancen quan l'agent torna el resultat. */
+    public function verificationBatch(): BelongsTo
+    {
+        return $this->belongsTo(RunBatch::class, 'execucio_verificacio_id');
     }
 
     public function action(): BelongsTo

@@ -12,6 +12,7 @@ use App\Models\Check;
 use App\Models\CheckVersion;
 use App\Runner\CheckRunner;
 use App\Runner\CodeValidator;
+use App\Runner\HostsRewriter;
 use App\Support\Library;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -57,6 +58,10 @@ trait TestsDraftCheck
 
         try {
             app(CodeValidator::class)->validate($check->module, $check->executor, $this->draftVersion()->codi);
+            // Un check corre sol (de nit): ha de dir on va.
+            if (HostsRewriter::choosesAtLaunch($check->executor, $this->draftVersion()->codi)) {
+                throw new InvalidArgumentException('"'.HostsRewriter::CHOOSE.'" només és per a accions: un check ha de dir els equips on va');
+            }
         } catch (InvalidArgumentException $e) {
             Notification::make()
                 ->danger()

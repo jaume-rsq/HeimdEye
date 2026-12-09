@@ -75,7 +75,7 @@ class LaunchIncident
     {
         $options = $record->options()->get();
         $labels = $options->mapWithKeys(fn (IncidentOption $o) => [$o->id => $o->nom]);
-        $students = $record->module->students()->where('es_actiu', true)->orderBy('num_taula')->get();
+        $students = $record->module->students()->where('es_actiu', true)->orderBy('ordre')->get();
 
         return [
             Step::make('Alumnes')
@@ -103,15 +103,15 @@ class LaunchIncident
                     DateTimePicker::make('data_limit')
                         ->label('Termini')
                         ->seconds(false)
-                        ->helperText('Opcional. Només informatiu: en acabar, no es repara res sol.'),
+                        ->helperText('Opcional. Passat el termini, l\'alumne ja no la pot verificar. No es repara res sol.'),
                 ])
                 ->afterValidation(function (Get $get, Set $set) use ($record) {
-                    $students = Student::whereKey(array_map('intval', $get('alumnes') ?? []))->orderBy('num_taula')->get();
+                    $students = Student::whereKey(array_map('intval', $get('alumnes') ?? []))->orderBy('ordre')->get();
                     $result = app(IncidentLauncher::class)->propose($record, $students, $get('mode'), (int) ($get('quantitat') ?: 1), $get('opcio') ? (int) $get('opcio') : null);
                     $set('proposta', json_encode($result['plan']));
                     $set('pla', $students->filter(fn (Student $s) => isset($result['plan'][$s->id]))->map(fn (Student $s) => [
                         'alumne_id' => $s->id,
-                        'alumne' => sprintf('%02d · %s · %s', $s->num_taula, $s->usuari, $s->nom_complet),
+                        'alumne' => sprintf('%s · %s · %s', $s->orderLabel(), $s->usuari, $s->nom_complet),
                         'opcions' => array_map('strval', $result['plan'][$s->id]),
                     ])->values()->all());
                     $set('saltats', $students->whereIn('id', $result['skipped'])->map(fn (Student $s) => $s->usuari)->implode(', '));

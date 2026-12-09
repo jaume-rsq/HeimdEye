@@ -121,7 +121,7 @@ class DemoModeTest extends TestCase
         config(['heimdeye.demo.runs_per_hour' => 3]);
         $visitor = Demo::createVisitor();
         $check = $this->check($visitor);
-        $students = $this->module->students()->orderBy('num_taula')->take(2)->get();
+        $students = $this->module->students()->orderBy('ordre')->take(2)->get();
 
         app(CheckRunner::class)->launch($check, $students, $visitor);
 
@@ -159,7 +159,7 @@ class DemoModeTest extends TestCase
     {
         config(['heimdeye.demo.enabled' => false]);
         $teacher = User::create(['nom' => 'Prof', 'email' => 'prof@example.com', 'password' => 'secret', 'rol' => Role::Teacher, 'es_actiu' => true]);
-        $teacher->modules()->attach($this->module);
+        $teacher->teach($this->module);
         $this->actingAs($teacher);
 
         $this->assertTrue(CheckResource::canEdit($this->check()));

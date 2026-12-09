@@ -3,11 +3,13 @@
 namespace App\Filament\Resources\Actions\Schemas;
 
 use App\Enums\Executor;
+use App\Enums\HostSystem;
 use App\Filament\Support\CopyCode;
 use App\Filament\Support\ScopeFields;
 use App\Models\Action as ActionModel;
 use App\Models\Block;
 use App\Models\Check;
+use App\Models\Module;
 use App\Models\Task;
 use App\Runner\Params;
 use Filament\Actions\Action;
@@ -44,6 +46,11 @@ class ActionForm
                         TextInput::make('nom')->required()->maxLength(255),
                         ScopeFields::executor(Executor::Ansible),
                         Textarea::make('descripcio')->label('Descripció')->rows(2)->columnSpanFull(),
+                        Select::make('sistema')
+                            ->options(HostSystem::class)
+                            ->placeholder('Qualsevol')
+                            ->visible(fn (Get $get) => (bool) Module::find($get('modul_id'))?->isLibrary())
+                            ->helperText('Biblioteca: en llançar-lo només surten els equips d\'aquest sistema (o sense sistema).'),
                         ScopeFields::course(['bloc_id', 'tasca_id', 'checks_verificacio']),
                         ScopeFields::module(
                             function (Set $set) {

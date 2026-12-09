@@ -35,7 +35,7 @@ class ConnectionTestTest extends TestCase
         $this->module = Module::where('codi', '9991')->firstOrFail();
         $this->module->hostTypes()->delete();
         $this->local = $this->module->hostTypes()->create([
-            'nom' => 'local', 'grup_ansible' => 'locals', 'nom_host' => 'local{{num_taula}}', 'adreca' => '127.0.0.1', 'posicio' => 1,
+            'nom' => 'local', 'grup_ansible' => 'locals', 'nom_host' => 'local{{ordre}}', 'adreca' => '127.0.0.1', 'posicio' => 1,
             'variables_connexio' => ['ansible_connection' => 'local', 'ansible_python_interpreter' => 'auto_silent'],
         ]);
         $this->actingAs(User::create(['nom' => 'Prof', 'email' => 'prof@example.com', 'password' => 'secret', 'rol' => Role::Teacher, 'es_actiu' => true]));
@@ -43,17 +43,17 @@ class ConnectionTestTest extends TestCase
 
     public function test_hosts_are_pinged_and_template_problems_are_not_run(): void
     {
-        $broken = $this->module->hostTypes()->create(['nom' => 'trencat', 'grup_ansible' => 'trencats', 'nom_host' => 'trencat{{num_taula}}', 'adreca' => '{{ip_inexistent}}', 'posicio' => 2]);
+        $broken = $this->module->hostTypes()->create(['nom' => 'trencat', 'grup_ansible' => 'trencats', 'nom_host' => 'trencat{{ordre}}', 'adreca' => '{{ip_inexistent}}', 'posicio' => 2]);
         $api = $this->module->hostTypes()->create([
             'nom' => 'api', 'grup_ansible' => 'apis', 'es_unic' => true, 'nom_host' => 'api', 'adreca' => '127.0.0.1', 'posicio' => 3,
             'variables_connexio' => ['ansible_connection' => 'httpapi', 'ansible_httpapi_port' => 1],
         ]);
         // Windows va en una execució a part: si falla (p. ex. sense ansible.windows), la resta no se n'assabenta.
         $windows = $this->module->hostTypes()->create([
-            'nom' => 'win', 'grup_ansible' => 'wins', 'nom_host' => 'win{{num_taula}}', 'adreca' => '127.0.0.1', 'posicio' => 4,
+            'nom' => 'win', 'grup_ansible' => 'wins', 'nom_host' => 'win{{ordre}}', 'adreca' => '127.0.0.1', 'posicio' => 4,
             'variables_connexio' => ['ansible_connection' => 'winrm', 'ansible_port' => 1],
         ]);
-        $students = Student::whereIn('usuari', ['alumne01', 'alumne02'])->orderBy('num_taula')->get();
+        $students = Student::whereIn('usuari', ['alumne01', 'alumne02'])->orderBy('ordre')->get();
 
         $results = app(ConnectionTester::class)->test($this->module, $students, collect([$this->local, $broken, $api, $windows]));
 
@@ -68,7 +68,7 @@ class ConnectionTestTest extends TestCase
 
     public function test_overview_tests_a_row_and_shows_the_result(): void
     {
-        $student = $this->module->students()->where('es_actiu', true)->orderBy('num_taula')->firstOrFail();
+        $student = $this->module->students()->where('es_actiu', true)->orderBy('ordre')->firstOrFail();
 
         Livewire::test(InventoryOverview::class, ['modul' => $this->module->id])
             ->call('testConnection', $student->id)

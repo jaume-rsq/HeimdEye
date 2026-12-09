@@ -49,6 +49,8 @@ class ContextBuilder
         ?array $onlyTypes = null,
     ): ExecutionContext {
         $this->mask = [];
+        // Acció genèrica: el codi va als equips triats en executar-la.
+        $code = HostsRewriter::forLaunch($executor, $code, $onlyTypes ?? []);
         $validator = new CodeValidator;
         $validator->assertNoLegacyHeaders($code);
         $validator->assertNoLeakedSecrets($module, $executor, $code);

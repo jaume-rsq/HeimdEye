@@ -44,8 +44,8 @@ class Smix2LabSeederTest extends TestCase
         $module = $this->module();
 
         $this->assertSame('Tutorial', $module->academicYear->nom);
-        $this->assertSame(['radia', 'vint'], $module->students()->orderBy('num_taula')->pluck('usuari')->all());
-        $this->assertSame([21, 22], $module->students()->orderBy('num_taula')->pluck('x')->all());
+        $this->assertSame(['radia', 'vint'], $module->students()->orderBy('ordre')->pluck('usuari')->all());
+        $this->assertSame(['21', '22'], $module->students()->orderBy('ordre')->get()->map(fn ($s) => $s->variables['x'])->all());
         $this->assertSame(['router', 'client', 'dmz'], $module->hostTypes()->orderBy('posicio')->pluck('nom')->all());
         $this->assertSame([1, 2, 3], $module->blocks()->orderBy('numero')->pluck('numero')->all());
         $this->assertCount(15, $this->checks());
@@ -91,7 +91,7 @@ class Smix2LabSeederTest extends TestCase
     {
         $this->seedDemo();
         $module = $this->module();
-        $student = $module->students()->orderBy('num_taula')->firstOrFail();
+        $student = $module->students()->orderBy('ordre')->firstOrFail();
         $code = "# hosts: lab_router:lab_client:lab_dmz\necho \$HE_IP_WAN \$HE_IP_CLIENT \$HE_IP_DMZ \$HE_IP_HEIMDEYE_WAN \$HE_NOM_ZONA \$HE_MAC_CLIENT \$HE_IP_DHCP_INICI";
 
         $context = app(ContextBuilder::class)->build($module, $student, Executor::Ssh, $code, 15);

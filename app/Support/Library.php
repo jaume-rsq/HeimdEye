@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\MemberRole;
 use App\Enums\ModuleKind;
 use App\Models\AcademicYear;
 use App\Models\Block;
@@ -9,10 +10,12 @@ use App\Models\Check;
 use App\Models\Cycle;
 use App\Models\Module;
 use App\Models\Task;
+use App\Models\User;
 
 /**
  * Biblioteca de checks i accions: un curs «Biblioteca» (fora dels selectors de curs i del curs
- * actual) amb un sol mòdul, el 0000. No té alumnes: res no hi compta per a cap nota. Els checks i
+ * actual) amb el mòdul 0000. No té alumnes: res no hi compta per a cap nota. Al mateix curs hi pot haver
+ * mòduls d'aula, on els «alumnes» són els equips d'una aula (vegeu Module::isClassroom). Els checks i
  * les accions s'hi proven sobre els alumnes i els equips d'un mòdul real i s'hi copien amb «Copiar a…».
  */
 final class Library
@@ -50,7 +53,34 @@ final class Library
         $block->forceFill(['modul_id' => $context->id])->setRelation('module', $context);
         $task->setRelation('block', $block);
 
-        return (clone $check)->setRelation('task', $task);
+        // Una instància nova i no un clon: el clon portaria el mòdul ja calculat (l'accessor «module»
+        // queda en memòria cau) i continuaria sent el de la biblioteca.
+        $copy = $check->newFromBuilder($check->getAttributes(), $check->getConnectionName());
+        $copy->setRelations([...$check->getRelations(), 'task' => $task]);
+
+        return $copy;
+    }
+
+    /** Curs Biblioteca (el del 0000 i els mòduls d'aula). */
+    public static function yearId(): ?int
+    {
+        return AcademicYear::where('es_biblioteca', true)->value('id');
+    }
+
+    /**
+     * Pot gestionar les persones del curs Biblioteca (els equips dels mòduls d'aula): un admin global
+     * o un admin d'aquest curs.
+     */
+    public static function canManagePeople(?User $user): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+
+        return $user->isAdmin() || $user->members()->where('es_actiu', true)
+            ->where('rol', MemberRole::CourseAdmin->value)
+            ->whereIn('curs_id', AcademicYear::where('es_biblioteca', true)->select('id'))
+            ->exists();
     }
 
     /** Crea el curs i el mòdul si no hi són (cal algun cicle, perquè un mòdul en té). */

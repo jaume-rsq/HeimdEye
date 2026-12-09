@@ -2,18 +2,18 @@
 
 namespace App\Filament\Resources\Users;
 
+use App\Enums\MemberRole;
 use App\Enums\Role;
 use App\Filament\Resources\Users\Pages\ManageUsers;
-use App\Models\Module;
+use App\Models\AcademicYear;
+use App\Models\Student;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -79,15 +79,13 @@ class UserResource extends Resource
                     ->required()
                     ->unique(ignoreRecord: true)
                     ->helperText(config('heimdeye.auth.mode') === 'cloudflare' ? 'El de Google Workspace: és com es reconeix en entrar.' : null),
-                Select::make('rol')
-                    ->options(self::ROLES)
-                    ->default(Role::Teacher->value)
-                    ->required()
-                    ->live()
+                Toggle::make('es_admin')
+                    ->label('Admin global')
+                    ->inline(false)
                     ->disabled(fn (?User $record) => self::isSelf($record))
                     ->helperText(fn (?User $record) => self::isSelf($record)
-                        ? 'No et pots canviar el rol a tu mateix.'
-                        : 'Administrador: tot, inclosos els usuaris. Professor: el panell, sense usuaris. Alumne: no entra al panell.'),
+                        ? 'No et pots treure l\'admin a tu mateix.'
+                        : 'Tota la instal·lació: cursos, usuaris i tot el de cada curs. El rol de professor, alumne o admin d\'un curs és a la seva fitxa (Inventari → Persones).'),
                 Toggle::make('es_actiu')
                     ->label('Actiu')
                     ->default(true)
@@ -102,14 +100,6 @@ class UserResource extends Resource
                     ->dehydrated(fn (?string $state) => filled($state))
                     ->visible(config('heimdeye.auth.mode') !== 'cloudflare')
                     ->helperText(fn (?User $record) => $record ? 'Deixa-ho buit per no canviar-la.' : 'Només per al login local.'),
-                Select::make('modules')
-                    ->label('Mòduls que imparteix')
-                    // Sense moduls.*: el "select distinct" falla a Postgres per la columna json.
-                    ->relationship('modules', 'nom', fn (Builder $query) => $query->select('moduls.id', 'moduls.codi', 'moduls.nom'))
-                    ->getOptionLabelFromRecordUsing(fn (Module $m) => trim("{$m->codi} {$m->nom}"))
-                    ->multiple()
-                    ->preload()
-                    ->visible(fn (Get $get) => ($get('rol') instanceof Role ? $get('rol')->value : $get('rol')) !== Role::Student->value),
             ]);
     }
 
@@ -117,36 +107,65 @@ class UserResource extends Resource
     {
         return $table
             ->defaultSort('nom')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['modules', 'student']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['members.academicYear']))
             ->columns([
                 TextColumn::make('nom')->searchable()->sortable(),
                 TextColumn::make('email')->label('Correu')->searchable()->sortable(),
-                TextColumn::make('rol')
+                IconColumn::make('es_admin')
+                    ->label('Admin global')
+                    ->icon(fn (bool $state) => $state ? Heroicon::OutlinedShieldCheck : null)
+                    ->color('danger')
+                    ->tooltip(fn (bool $state) => $state ? 'Admin de tota la instal·lació' : null),
+                TextColumn::make('rols')
+                    ->label('Rols per curs')
                     ->badge()
-                    ->formatStateUsing(fn (Role $state) => self::ROLES[$state->value])
-                    ->color(fn (Role $state) => match ($state) {
-                        Role::Admin => 'danger',
-                        Role::Teacher => 'warning',
-                        Role::Student => 'gray',
-                    }),
-                TextColumn::make('modules.codi')->label('Mòduls')->badge()->placeholder('—'),
-                TextColumn::make('student.num_taula')->label('Taula')->formatStateUsing(fn ($state) => sprintf('%02d', $state))->placeholder('—'),
+                    ->listWithLineBreaks()
+                    ->state(fn (User $record) => $record->members
+                        ->sortByDesc(fn (Student $m) => $m->academicYear?->data_inici)
+                        ->map(fn (Student $m) => ($m->academicYear?->nom ?? '?').' · '.$m->rol->label())
+                        ->values()->all())
+                    // Admin del curs en taronja (l'admin global és l'escut vermell), professor en blau.
+                    ->color(fn (string $state) => match (true) {
+                        str_ends_with($state, MemberRole::CourseAdmin->label()) => 'warning',
+                        str_ends_with($state, MemberRole::Teacher->label()) => 'info',
+                        default => 'gray',
+                    })
+                    ->placeholder('—'),
                 IconColumn::make('es_actiu')->label('Actiu')->boolean(),
             ])
             ->filters([
-                SelectFilter::make('rol')
-                    ->options(self::ROLES)
+                SelectFilter::make('curs')
+                    ->label('Curs')
+                    ->options(fn () => AcademicYear::regular()->orderByDesc('data_inici')->pluck('nom', 'id'))
+                    ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null,
+                        fn (Builder $q, $id) => $q->whereHas('members', fn (Builder $m) => $m->where('curs_id', $id)))),
+                SelectFilter::make('tipus')
+                    ->label('Tipus')
                     ->multiple()
-                    ->default([Role::Admin->value, Role::Teacher->value]),
+                    ->options(['global' => 'Admin global', ...MemberRole::options()])
+                    ->default(['global', MemberRole::CourseAdmin->value, MemberRole::Teacher->value])
+                    ->query(function (Builder $query, array $data) {
+                        $values = $data['values'] ?? [];
+                        if ($values === []) {
+                            return $query;
+                        }
+                        $roles = array_values(array_diff($values, ['global']));
+
+                        return $query->where(fn (Builder $q) => $q
+                            ->when(in_array('global', $values, true), fn (Builder $w) => $w->orWhere('es_admin', true))
+                            ->when($roles !== [], fn (Builder $w) => $w->orWhereHas('members', fn (Builder $m) => $m->whereIn('rol', $roles)))
+                            // Rol antic de professor, sense fitxa encara.
+                            ->when(in_array(MemberRole::Teacher->value, $roles, true), fn (Builder $w) => $w->orWhere('rol', Role::Teacher->value)));
+                    }),
                 TernaryFilter::make('es_actiu')->label('Actiu'),
             ])
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make()
-                    ->disabled(fn (User $record) => self::isSelf($record) || $record->student !== null)
+                    ->disabled(fn (User $record) => self::isSelf($record) || $record->members->isNotEmpty())
                     ->tooltip(fn (User $record) => match (true) {
                         self::isSelf($record) => 'No et pots esborrar a tu mateix.',
-                        $record->student !== null => 'Té fitxa d\'alumne: desactiva\'l o esborra l\'alumne.',
+                        $record->members->isNotEmpty() => 'Té fitxes en algun curs: desactiva\'l o esborra les fitxes (Inventari → Persones).',
                         default => null,
                     })
                     ->modalDescription('Les execucions i els canvis que va fer es conserven, sense autor. No es pot desfer.'),
