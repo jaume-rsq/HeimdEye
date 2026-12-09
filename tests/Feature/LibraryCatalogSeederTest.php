@@ -36,13 +36,13 @@ class LibraryCatalogSeederTest extends TestCase
         $this->assertCount(18, $actions);
         $this->assertTrue($actions->every(fn (Action $a) => $a->executor === Executor::Ansible && filled($a->descripcio)));
         $this->assertSame(
-            ['Windows' => 8, 'Linux' => 7, 'Proxmox' => 3],
-            $actions->groupBy(fn (Action $a) => $a->block->titol)->map->count()->all(),
+            ['Linux' => 7, 'Proxmox' => 3, 'Windows' => 8],
+            $actions->groupBy(fn (Action $a) => $a->block->titol)->map->count()->sortKeys()->all(),
         );
         $this->assertSame(18, $actions->pluck('nom')->unique()->count());
         $this->assertSame(
-            ['Windows' => ['windows'], 'Linux' => ['linux'], 'Proxmox' => ['linux']],
-            $actions->groupBy(fn (Action $a) => $a->block->titol)->map(fn ($g) => $g->pluck('sistema.value')->unique()->values()->all())->all(),
+            ['Linux' => ['linux'], 'Proxmox' => ['linux'], 'Windows' => ['windows']],
+            $actions->groupBy(fn (Action $a) => $a->block->titol)->map(fn ($g) => $g->pluck('sistema.value')->unique()->values()->all())->sortKeys()->all(),
         );
     }
 
