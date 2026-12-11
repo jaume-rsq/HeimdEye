@@ -343,12 +343,12 @@ class Block12IncidentsSeeder extends Seeder
                     msg "la VLAN 101 arriba al correu"
                     SH)],
                 ['Només ns1 arriba al servidor de correu.', 'ruta estàtica cap al servidor amb una passarel·la que no existeix', 'no hi ha cap ruta pròpia cap a 10.X.0.25/32', self::routerCheck(<<<'SH'
-                    n=$(count "/ip route print count-only where dst-address=10.$HE_X.0.25/32 disabled=no") || omit "no puc llegir les rutes"
+                    n=$(count "/ip route print count-only where dst-address=10.$HE_X.0.25/32 !disabled") || omit "no puc llegir les rutes"
                     [ "$n" = 0 ] || fail "hi ha $n ruta(es) cap a 10.$HE_X.0.25/32"
                     msg "cap ruta pròpia cap a 10.$HE_X.0.25/32"
                     SH)],
                 ['Una auditoria diu que els convidats arriben al servidor de correu.', 'regla accept afegida per als convidats', 'no hi ha cap accept dels convidats cap al correu', self::routerCheck(<<<'SH'
-                    n=$(count "/ip firewall filter print count-only where chain=forward action=accept src-address=172.$HE_X.2.0/24 dst-address=10.$HE_X.0.25 disabled=no") || omit "no puc llegir el tallafocs"
+                    n=$(count "/ip firewall filter print count-only where chain=forward action=accept src-address=\"172.$HE_X.2.0/24\" dst-address=\"10.$HE_X.0.25\" !disabled") || omit "no puc llegir el tallafocs"
                     [ "$n" = 0 ] || fail "hi ha $n regla(es) accept de 172.$HE_X.2.0/24 cap a 10.$HE_X.0.25"
                     msg "cap accept dels convidats cap a 10.$HE_X.0.25"
                     SH)],
@@ -365,7 +365,7 @@ class Block12IncidentsSeeder extends Seeder
                     msg "passarel·la 10.$X.0.1"
                     SH)],
                 ['Els correus als companys es queden encallats.', 'DNS de l\'LXC canviat al Zentyal', 'l\'LXC resol els noms de les zones smix2', self::lxc(<<<'SH'
-                    if resolvectl query --cache=no -t MX "$Z" >/dev/null 2>&1 || [ -n "$(dig +short +time=3 +tries=1 MX "$Z" 2>/dev/null | grep -v '^;')" ]; then
+                    if timeout 15 resolvectl query --cache=no -t MX "$Z" >/dev/null 2>&1 || [ -n "$(dig +short +time=3 +tries=1 MX "$Z" 2>/dev/null | grep -v '^;')" ]; then
                       msg "l'LXC resol el MX de $Z"; exit 0
                     fi
                     # La zona pròpia pot estar avariada (categoria DNS): llavors es mira a qui pregunta l'LXC.
@@ -437,7 +437,7 @@ class Block12IncidentsSeeder extends Seeder
      * memòria cau. Si el central no contesta a temps (ns1 inabastable), no es pot avaluar.
      */
     private const CENTRAL = <<<'SH'
-        r=$(dig +time=8 +tries=1 A "prova-$RANDOM$RANDOM.$Z" @"$HE_IP_DNS_AULA" 2>/dev/null)
+        r=$(dig +time=12 +tries=1 A "prova-$RANDOM$RANDOM.$Z" @"$HE_IP_DNS_AULA" 2>/dev/null)
         st=$(sed -n 's/.*status: \([A-Z]*\),.*/\1/p' <<<"$r" | head -1)
         case "$st" in
           NOERROR|NXDOMAIN) msg "el DNS central obté resposta de ns1 per a $Z" ;;
@@ -494,7 +494,7 @@ class Block12IncidentsSeeder extends Seeder
         SH;
 
     private const DNAT_25 = <<<'SH'
-        out=$(r '/ip firewall nat print terse without-paging where chain=dstnat disabled=no') || omit "no puc llegir el NAT"
+        out=$(r '/ip firewall nat print terse without-paging where chain=dstnat !disabled') || omit "no puc llegir el NAT"
         first=$(tr -d '\r' <<<"$out" | grep -E ' dst-port=([0-9,-]*,)?25(,| |$)' | head -1)
         [ -n "$first" ] || fail "no hi ha cap DNAT actiu del port 25"
         grep -Eq " to-addresses=10\.$HE_X\.0\.25( |$)" <<<"$first" || fail "el DNAT del 25 no apunta a 10.$HE_X.0.25"
@@ -503,7 +503,7 @@ class Block12IncidentsSeeder extends Seeder
 
     /** Les regles actives de forward fins al primer drop que ho descarta tot. */
     private const FORWARD = <<<'SH'
-        out=$(r '/ip firewall filter print terse without-paging where chain=forward disabled=no') || omit "no puc llegir el tallafocs"
+        out=$(r '/ip firewall filter print terse without-paging where chain=forward !disabled') || omit "no puc llegir el tallafocs"
         out=$(tr -d '\r' <<<"$out")
         grep -q 'chain=forward' <<<"$out" || omit "no puc llegir el tallafocs"
         rules=$(awk '/action=drop/ && !/connection-state=|src-address|dst-address|protocol=|dst-port=|in-interface|out-interface/ { exit } { print }' <<<"$out")
@@ -791,19 +791,19 @@ class Block12IncidentsSeeder extends Seeder
         $cases = $inject ? <<<'SH'
             nat='comment="DNAT SMTP"'
             case "$N" in
-              1) need "/ip firewall nat print count-only where $nat disabled=no"
+              1) need "/ip firewall nat print count-only where $nat !disabled"
                  r "/ip firewall nat disable [find where $nat]"
-                 none "/ip firewall nat print count-only where $nat disabled=no"; flush ;;
+                 none "/ip firewall nat print count-only where $nat !disabled"; flush ;;
               2) need "/ip firewall nat print count-only where $nat to-addresses=10.$X.0.25"
                  r "/ip firewall nat set [find where $nat] to-addresses=10.$X.0.21"
                  need "/ip firewall nat print count-only where $nat to-addresses=10.$X.0.21"; flush ;;
-              3) need '/ip firewall filter print count-only where comment~"^F2 correu" disabled=no'
+              3) need '/ip firewall filter print count-only where comment~"^F2 correu" !disabled'
                  r '/ip firewall filter disable [find where comment~"^F2 correu"]'
-                 none '/ip firewall filter print count-only where comment~"^F2 correu" disabled=no' ;;
+                 none '/ip firewall filter print count-only where comment~"^F2 correu" !disabled' ;;
               4) f3='comment~"^F3 usuaris -> correu"'
-                 need "/ip firewall filter print count-only where $f3 src-address=172.$X.1.0/24"
+                 need "/ip firewall filter print count-only where $f3 src-address=\"172.$X.1.0/24\""
                  r "/ip firewall filter set [find where $f3] src-address=172.$X.10.0/24"
-                 need "/ip firewall filter print count-only where $f3 src-address=172.$X.10.0/24" ;;
+                 need "/ip firewall filter print count-only where $f3 src-address=\"172.$X.10.0/24\"" ;;
               5) none "/ip route print count-only where dst-address=10.$X.0.25/32"
                  r "/ip route add dst-address=10.$X.0.25/32 gateway=10.$X.0.99 comment=manteniment"
                  need "/ip route print count-only where dst-address=10.$X.0.25/32" ;;
@@ -817,13 +817,13 @@ class Block12IncidentsSeeder extends Seeder
             nat='comment="DNAT SMTP"'
             case "$N" in
               1) r "/ip firewall nat enable [find where $nat]"
-                 need "/ip firewall nat print count-only where $nat disabled=no"; flush ;;
+                 need "/ip firewall nat print count-only where $nat !disabled"; flush ;;
               2) r "/ip firewall nat set [find where $nat] to-addresses=10.$X.0.25"
                  need "/ip firewall nat print count-only where $nat to-addresses=10.$X.0.25"; flush ;;
               3) r '/ip firewall filter enable [find where comment~"^F2 correu"]'
-                 need '/ip firewall filter print count-only where comment~"^F2 correu" disabled=no' ;;
+                 need '/ip firewall filter print count-only where comment~"^F2 correu" !disabled' ;;
               4) r "/ip firewall filter set [find where comment~\"^F3 usuaris -> correu\"] src-address=172.$X.1.0/24"
-                 need "/ip firewall filter print count-only where comment~\"^F3 usuaris -> correu\" src-address=172.$X.1.0/24" ;;
+                 need "/ip firewall filter print count-only where comment~\"^F3 usuaris -> correu\" src-address=\"172.$X.1.0/24\"" ;;
               5) r '/ip route remove [find where comment=manteniment]'
                  none "/ip route print count-only where dst-address=10.$X.0.25/32 comment=manteniment" ;;
               6) r '/ip firewall filter remove [find where comment="manteniment convidats"]'
